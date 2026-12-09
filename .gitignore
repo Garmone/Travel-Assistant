@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Local settings and data
+.env
+*.db
+
+# Course documents (kept locally, not in the repo)
+Final_Project_Brief.pdf
+Defence_Rubric_EN.pdf

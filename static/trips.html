@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>My trips · Travel Assistant</title>
+    <link rel="stylesheet" href="/css/style.css" />
+    <script type="module" src="/js/trips.js"></script>
+  </head>
+  <body aria-busy="true">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="/">Travel Assistant</a>
+      <nav aria-label="Account">
+        <span id="user-email" class="muted"></span>
+        <button id="logout" type="button" class="button-secondary">Log out</button>
+      </nav>
+    </header>
+
+    <main id="main" class="page">
+      <h1>My trips</h1>
+      <section class="empty-state" aria-labelledby="empty-title">
+        <h2 id="empty-title">No trips yet</h2>
+        <p>Creating trips and generating itineraries is coming next.</p>
+      </section>
+    </main>
+  </body>
+</html>

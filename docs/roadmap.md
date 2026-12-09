@@ -9,8 +9,8 @@ Deadlines: **M2** Fri 11 Dec (login and one page at a public URL) · **Defence**
 
 ## Now
 
-- **M2 skeleton, due Fri 11 Dec.** Project setup (uv, ruff, `.gitignore`, `.env.example`), `User` model + first Alembic migration, register/login/logout ([PRD-0001](prd/0001-accounts.md)), login page and an empty trips page, deployed to Render with Neon ([runbook](runbooks/deploy.md)).
-  Next step: scaffold `app/` and `pyproject.toml`. Blockers: Groq, Neon and Render accounts must be created (no card).
+- **M2 skeleton, due Fri 11 Dec.** Code done and tested locally: project setup, `users` table + first migration, register/login/logout/me ([PRD-0001](prd/0001-accounts.md)), shared error format, health route, landing, login, register and empty trips pages, auth tests.
+  Next step: click through the pages in a browser, then deploy to Render with Neon ([runbook](runbooks/deploy.md)) and run the verify steps. Blockers: Neon and Render accounts (no card).
 
 ## Next
 

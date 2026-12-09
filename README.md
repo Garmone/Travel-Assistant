@@ -115,11 +115,18 @@ FastAPI under `/api`, documented at `/docs`. Inputs are validated with Pydantic.
 { "error": { "code": "trip_not_found", "message": "Trip not found." } }
 ```
 
+Validation errors (`422`) add a `fields` list so the pages can show each message next to its input:
+
+```json
+{ "error": { "code": "validation_error", "message": "Some fields are not valid.",
+             "fields": [{ "field": "password", "message": "String should have at least 8 characters" }] } }
+```
+
 | Method | Route | Auth | Success | Notes |
 |---|---|---|---|---|
 | `POST` | `/api/auth/register` | – | `201` | `409` if the email is taken |
 | `POST` | `/api/auth/login` | – | `200` | Sets the `HttpOnly` session cookie; `401` on bad credentials |
-| `POST` | `/api/auth/logout` | ✓ | `204` | Clears the cookie |
+| `POST` | `/api/auth/logout` | – | `204` | Clears the cookie, even if the session already expired |
 | `GET` | `/api/auth/me` | ✓ | `200` | The current user |
 | `GET` | `/api/trips` | ✓ | `200` | The user's trips |
 | `POST` | `/api/trips` | ✓ | `201` | |
