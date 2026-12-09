@@ -1,5 +1,7 @@
 # Travel Assistant
 
+[![CI](https://github.com/Garmone/Travel-Assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/Garmone/Travel-Assistant/actions/workflows/ci.yml)
+
 A web app that plans trips. You describe a trip (where, when, budget, what you like) and a language model writes a day-by-day itinerary that appears on screen as it is generated. Trips and every itinerary version are saved to your account, and nobody else can see them.
 
 Final project for Web Systems (34621), Universidad San Jorge, 2026–2027.

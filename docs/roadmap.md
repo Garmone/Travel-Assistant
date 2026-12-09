@@ -16,7 +16,7 @@ Deadlines: **M2** Fri 11 Dec (login and one page at a public URL) · **Defence**
 
 - Trips CRUD, API and pages ([PRD-0002](prd/0002-trips.md)).
 - Itinerary generation with SSE streaming, fake model first, then Groq ([PRD-0003](prd/0003-itinerary-generation.md)).
-- Tests and GitHub Actions CI ([PRD-0004](prd/0004-tests-and-ci.md)); start the workflow early and grow the tests with each feature.
+- Grow the tests with each feature until PRD-0004's list is covered (trips, ownership, streaming, model failure); CI already runs them on every push ([PRD-0004](prd/0004-tests-and-ci.md)).
 - Latency script: 20 timed model calls, median and p95, plus cost per request at Groq paid prices (report section).
 - Defence prep: run the brief's test on the live URL with a new account, warm up Render before presenting, split who explains what.
 - Report (max 8 pages, PDF): architecture diagram, three decisions, latency/cost, two-more-weeks, who did what, AI-use declaration.
