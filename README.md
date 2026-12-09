@@ -1,0 +1,166 @@
+# Travel Assistant
+
+A web app that plans trips. You describe a trip (where, when, budget, what you like) and a language model writes a day-by-day itinerary that appears on screen as it is generated. Trips and every itinerary version are saved to your account, and nobody else can see them.
+
+Final project for Web Systems (34621), Universidad San Jorge, 2026–2027.
+
+- **Live:** `<https://...onrender.com>` (Render free plan: the first request after 15 idle minutes takes about a minute)
+- **Team:** Nicolás Garcia, Ricardo Buxton, Sami Ait Aissi
+
+## Run it locally
+
+Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync
+cp .env.example .env              # then fill in the values
+uv run alembic upgrade head       # create the tables
+uv run uvicorn app.main:app --reload
+```
+
+Open http://localhost:8000 for the app and http://localhost:8000/docs for the API documentation.
+
+With `LLM_PROVIDER=fake` the app streams a canned itinerary and needs no API key.
+
+### Settings
+
+All settings come from environment variables (a `.env` file locally, the Render dashboard in production).
+
+| Variable | Example | Purpose |
+|---|---|---|
+| `DATABASE_URL` | `sqlite:///./dev.db` | SQLite locally, Neon Postgres in production |
+| `JWT_SECRET` | long random string | Signs the session token |
+| `JWT_EXPIRE_MINUTES` | `10080` | Session length (7 days) |
+| `COOKIE_SECURE` | `false` locally, `true` deployed | Send the cookie over HTTPS only |
+| `LLM_PROVIDER` | `fake` or `groq` | Which model client to use |
+| `GROQ_API_KEY` | `gsk_...` | Only when `LLM_PROVIDER=groq` |
+| `GROQ_MODEL` | `llama-3.3-70b-versatile` | Groq model name |
+
+## Design
+
+### Users
+
+There is one kind of user, the traveller. A traveller can:
+
+- register, log in and log out;
+- create, view, edit and delete their own trips;
+- generate an itinerary for a trip, optionally with extra instructions ("more museums, no early mornings");
+- see every itinerary generated for a trip and delete the ones they don't want.
+
+A traveller can never read or change another traveller's trips or itineraries. Requests for someone else's data get `404`, the same as data that doesn't exist. There is no admin role ([ADR-0008](docs/adr/0008-single-user-role.md)).
+
+### Pages
+
+Plain HTML, CSS and JavaScript served by FastAPI from `static/`. Every page works with the keyboard alone.
+
+| Page | What it shows |
+|---|---|
+| `/` | Landing page with links to log in or register |
+| `/register.html` | Registration form |
+| `/login.html` | Login form |
+| `/trips.html` | The user's trips, and a form to create one |
+| `/trip.html?id=N` | One trip: its details (editable), the *Generate itinerary* button, the streaming output and the list of saved versions |
+
+### Data model
+
+Three tables, each owned through the one above it.
+
+```mermaid
+erDiagram
+    users ||--o{ trips : owns
+    trips ||--o{ itineraries : has
+    users {
+        int id PK
+        string email UK
+        string password_hash
+        datetime created_at
+    }
+    trips {
+        int id PK
+        int user_id FK
+        string title
+        string destination
+        date start_date
+        date end_date
+        int travellers
+        string budget "budget | mid | luxury"
+        string interests
+        string notes
+        datetime created_at
+        datetime updated_at
+    }
+    itineraries {
+        int id PK
+        int trip_id FK
+        text content
+        string instructions
+        string model
+        int latency_ms
+        int input_tokens
+        int output_tokens
+        datetime created_at
+    }
+```
+
+- Deleting a user deletes their trips; deleting a trip deletes its itineraries (`ON DELETE CASCADE`).
+- `end_date >= start_date`, and a trip lasts at most 14 days so the prompt and answer stay bounded.
+- An itinerary row is written only after the model finishes, so a failed generation leaves nothing behind ([ADR-0006](docs/adr/0006-sse-streaming-save-on-completion.md)).
+- `latency_ms` and the token counts feed the latency and cost section of the report.
+
+### API
+
+FastAPI under `/api`, documented at `/docs`. Inputs are validated with Pydantic. Every error has the same shape:
+
+```json
+{ "error": { "code": "trip_not_found", "message": "Trip not found." } }
+```
+
+| Method | Route | Auth | Success | Notes |
+|---|---|---|---|---|
+| `POST` | `/api/auth/register` | – | `201` | `409` if the email is taken |
+| `POST` | `/api/auth/login` | – | `200` | Sets the `HttpOnly` session cookie; `401` on bad credentials |
+| `POST` | `/api/auth/logout` | ✓ | `204` | Clears the cookie |
+| `GET` | `/api/auth/me` | ✓ | `200` | The current user |
+| `GET` | `/api/trips` | ✓ | `200` | The user's trips |
+| `POST` | `/api/trips` | ✓ | `201` | |
+| `GET` | `/api/trips/{trip_id}` | ✓ | `200` | |
+| `PATCH` | `/api/trips/{trip_id}` | ✓ | `200` | |
+| `DELETE` | `/api/trips/{trip_id}` | ✓ | `204` | Also deletes its itineraries |
+| `GET` | `/api/trips/{trip_id}/itineraries` | ✓ | `200` | Newest first |
+| `POST` | `/api/trips/{trip_id}/itineraries` | ✓ | `200` SSE | **Calls the model.** Streams the itinerary, saves it when done |
+| `DELETE` | `/api/trips/{trip_id}/itineraries/{itinerary_id}` | ✓ | `204` | |
+| `GET` | `/api/health` | – | `200` | For Render's health check |
+
+Status codes used: `200`, `201`, `204`, `401` (not logged in), `404` (missing or not yours), `409` (conflict), `422` (invalid input), `429` (model rate limit reached), `502`/`503` (model failed or unavailable).
+
+### Where the model is called
+
+Only in `POST /api/trips/{trip_id}/itineraries`. The route loads the trip (checking it belongs to the user), builds a prompt from its fields plus the optional instructions, and streams the model's answer to the browser as Server-Sent Events. The model client is chosen by `LLM_PROVIDER`: Groq in production, a fake streaming model in tests and offline development ([ADR-0005](docs/adr/0005-groq-with-fake-model.md)). Event format and failure handling are in [docs/design/itinerary-streaming.md](docs/design/itinerary-streaming.md).
+
+### Architecture
+
+```mermaid
+flowchart LR
+    B[Browser<br/>HTML, CSS, JS] -- "fetch /api/*<br/>session cookie" --> A[FastAPI on Render]
+    A -- "static pages" --> B
+    A -- "SSE tokens" --> B
+    A -- "SQLAlchemy" --> D[(Neon Postgres)]
+    A -- "streaming chat completion" --> G[Groq API]
+```
+
+## Course requirements
+
+| # | Requirement | Where |
+|---|---|---|
+| C1 | Own front-end, keyboard usable | `static/`, [ADR-0003](docs/adr/0003-vanilla-frontend-served-by-fastapi.md) |
+| C2 | FastAPI, validation, status codes, one error format, `/docs` | `app/`, API table above |
+| C3 | Register, log in, log out, hashed passwords | [PRD-0001](docs/prd/0001-accounts.md), [ADR-0004](docs/adr/0004-jwt-in-httponly-cookie.md) |
+| C4 | Three related tables, per-user ownership | Data model above, [PRD-0002](docs/prd/0002-trips.md) |
+| C5 | Streaming AI feature with clean failures | [PRD-0003](docs/prd/0003-itinerary-generation.md), [design](docs/design/itinerary-streaming.md) |
+| C6 | Secrets only in environment variables | Settings above |
+| C7 | Public HTTPS URL, managed database | [Deploy runbook](docs/runbooks/deploy.md) |
+| E3 | Tests and CI on every push | [PRD-0004](docs/prd/0004-tests-and-ci.md) |
+
+## Project docs
+
+[docs/README.md](docs/README.md) indexes the PRDs, ADRs, design notes, runbooks and roadmap.

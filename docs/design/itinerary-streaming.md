@@ -1,0 +1,102 @@
+# Design: itinerary streaming
+
+How `POST /api/trips/{trip_id}/itineraries` turns a trip into a streamed, saved itinerary, and how every failure is reported. Product rules are in [PRD-0003](../prd/0003-itinerary-generation.md); the decisions behind this are [ADR-0005](../adr/0005-groq-with-fake-model.md), [ADR-0006](../adr/0006-sse-streaming-save-on-completion.md) and [ADR-0007](../adr/0007-itineraries-as-versions.md).
+
+## Flow
+
+```mermaid
+sequenceDiagram
+    participant B as Browser (trip.js)
+    participant A as FastAPI route
+    participant D as Database
+    participant L as LLM client (Groq or fake)
+
+    B->>A: POST /api/trips/7/itineraries {instructions}
+    A->>A: get_current_user (cookie)
+    A->>D: SELECT trip WHERE id=7 AND user_id=me
+    alt not found / not yours
+        A-->>B: 404 JSON error
+    end
+    A->>L: open_stream(messages)
+    alt rate limit / unreachable / no key
+        A-->>B: 429 / 503 / 502 JSON error
+    end
+    A-->>B: 200 text/event-stream
+    loop each chunk
+        L-->>A: text
+        A-->>B: event: token
+    end
+    alt stream ends cleanly
+        A->>D: INSERT itineraries (new session)
+        A-->>B: event: done {itinerary_id}
+    else model fails mid-stream
+        A-->>B: event: error {code, message}
+    end
+```
+
+## Components
+
+- **`app/llm/base.py`:** `LLMClient` protocol with `async def open_stream(messages) -> ChatStream`. `open_stream` makes the request and raises before returning if the provider refuses it. `ChatStream` is an async iterator of text chunks; after iteration it exposes `usage` (`input_tokens`, `output_tokens`, may be `None`) and `model`. Errors are `LLMError` subclasses: `LLMRateLimited`, `LLMUnavailable`, `LLMFailed`.
+- **`app/llm/groq.py`:** wraps `AsyncGroq().chat.completions.create(..., stream=True)`. Maps `groq.RateLimitError` → `LLMRateLimited`, `AuthenticationError` / `APIConnectionError` / `APITimeoutError` → `LLMUnavailable`, any other `APIError` → `LLMFailed`. Reads token usage from the final chunk if the SDK provides it. Request timeout around 30 s.
+- **`app/llm/fake.py`:** `FakeClient` yields a fixed itinerary built from the trip's dates, a few words at a time with a ~20 ms delay. `FailingFakeClient` yields a few chunks then raises `LLMFailed`, for tests.
+- **`app/llm/prompts.py`:** `build_messages(trip, instructions)` returns the system and user messages. Trip fields and instructions go inside clearly delimited data in the user message.
+- **`app/routers/itineraries.py`:** the route described below.
+- **`static/js/trip.js`:** sends the request and parses the stream.
+
+## The route
+
+1. Validate the body (`instructions`: optional, max 500 chars).
+2. Load the trip filtered by the current user, or raise `404 trip_not_found`. Copy the fields needed into plain values and release the request's DB session.
+3. Build messages, start a timer, and `await llm.open_stream(messages)`. Map `LLMError` to a JSON error response here, before any byte of the stream is sent.
+4. Return `StreamingResponse(generator(), media_type="text/event-stream")` with `Cache-Control: no-cache` and `X-Accel-Buffering: no`.
+5. In the generator: for each chunk, append it to a buffer and yield a `token` event. On clean end, stop the timer, open a **new** session (`with SessionLocal() as db`), insert the itinerary, commit, and yield `done`. On `LLMError` or any other exception mid-stream, log it and yield `error`; insert nothing.
+
+The insert uses its own session because the request-scoped dependency session may already be closed when the generator runs.
+
+## Event format
+
+Each event is `event: <type>\ndata: <json>\n\n`. Data is always JSON so newlines in the text don't break framing.
+
+```
+event: token
+data: {"text": "Day 1 — Mon 14 Jun\n"}
+
+event: done
+data: {"itinerary_id": 42, "latency_ms": 3120}
+
+event: error
+data: {"code": "llm_failed", "message": "The AI service failed to respond. Try again."}
+```
+
+Exactly one `done` or `error` ends every stream that started.
+
+## Failures
+
+| When | What happens | Status / event | Message to the user |
+|---|---|---|---|
+| Not logged in | Dependency rejects | `401 not_authenticated` | Redirect to login |
+| Trip missing or someone else's | Ownership filter finds nothing | `404 trip_not_found` | "Trip not found." |
+| Instructions too long | Pydantic | `422` | Shown under the field |
+| `GROQ_API_KEY` missing or invalid | `open_stream` raises `LLMUnavailable` | `503 llm_unavailable` | "The AI service is not available right now." |
+| Groq rate limit | `open_stream` raises `LLMRateLimited` | `429 llm_rate_limited` | "The AI service is busy right now. Try again in a minute." |
+| Groq unreachable or 5xx before streaming | `LLMUnavailable` / `LLMFailed` | `503` / `502` | "The AI service failed to respond. Try again." |
+| Error during the stream | Generator catches it | `event: error` | Same as above; partial text kept and marked "Not saved" |
+| User closes the tab | Generator is cancelled | none | Nothing saved |
+
+## Front-end
+
+- `fetch()` with `method: "POST"`, JSON body, `credentials: "same-origin"`. If `!response.ok`, read the JSON error and show its message.
+- Otherwise read `response.body.getReader()`, decode with `TextDecoder`, split the buffer on blank lines, parse `event:` and `data:` lines, and dispatch: `token` → append `text` to the output with `textContent +=`; `done` → status "Saved", reload the versions list; `error` → show the message.
+- If the stream ends with neither `done` nor `error`, treat it as an error ("Connection lost. The itinerary was not saved.").
+- While generating, the button is disabled and `aria-busy="true"` is set on the output; the status line is `aria-live="polite"`.
+
+## Measuring latency for the report
+
+A script in `scripts/measure_latency.py` calls the deployed endpoint (or the Groq client directly) 20 times with the same trip, records time to first token and total time, and prints median and 95th percentile. Cost per request = average input tokens × input price + average output tokens × output price, at Groq's paid prices for the model used. The token counts saved on each itinerary row can confirm the averages.
+
+## Risks
+
+- **Proxy buffering on Render** could deliver the stream in one block. Mitigated by the headers above and by not adding `GZipMiddleware`; check on the deployed app at M2.
+- **Groq free-plan limits** during the demo. The `429` path must be tested before the defence; keep a fallback model name ready in `GROQ_MODEL`.
+- **Prompt injection** through trip fields or instructions can only change the itinerary text the same user sees, which is rendered as plain text. Low impact.
+- **Model ignores the output format.** Acceptable; the text is still shown and saved as-is.
