@@ -18,7 +18,7 @@ Where each kind of knowledge lives. Agents: read only what the task needs.
 
 **PRDs:** [0001 Accounts](prd/0001-accounts.md) · [0002 Trips](prd/0002-trips.md) · [0003 Itinerary generation](prd/0003-itinerary-generation.md) · [0004 Tests and CI](prd/0004-tests-and-ci.md)
 
-**ADRs:** [0001 Record decisions as ADRs](adr/0001-record-decisions-as-adrs.md) · [0002 Stack](adr/0002-stack.md) · [0003 Vanilla front-end](adr/0003-vanilla-frontend-served-by-fastapi.md) · [0004 JWT in HttpOnly cookie](adr/0004-jwt-in-httponly-cookie.md) · [0005 Groq with fake model](adr/0005-groq-with-fake-model.md) · [0006 SSE, save on completion](adr/0006-sse-streaming-save-on-completion.md) · [0007 Itineraries as versions](adr/0007-itineraries-as-versions.md) · [0008 Single user role](adr/0008-single-user-role.md) · [0009 Own server behind Caddy](adr/0009-own-server-behind-caddy.md)
+**ADRs:** [0001 Record decisions as ADRs](adr/0001-record-decisions-as-adrs.md) · [0002 Stack](adr/0002-stack.md) · [0003 Vanilla front-end](adr/0003-vanilla-frontend-served-by-fastapi.md) · [0004 JWT in HttpOnly cookie](adr/0004-jwt-in-httponly-cookie.md) · [0005 Groq with fake model](adr/0005-groq-with-fake-model.md) · [0006 SSE, save on completion](adr/0006-sse-streaming-save-on-completion.md) · [0007 Itineraries as versions](adr/0007-itineraries-as-versions.md) · [0008 Single user role](adr/0008-single-user-role.md) · [0009 Own server behind Caddy](adr/0009-own-server-behind-caddy.md) · [0010 Gemma 4 E4B on our server](adr/0010-gemma-on-llama-server.md)
 
 **Design:** [Itinerary streaming](design/itinerary-streaming.md)
 

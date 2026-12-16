@@ -22,7 +22,7 @@ uv run uvicorn app.main:app --reload
 
 Open http://localhost:8000 for the app and http://localhost:8000/docs for the API documentation.
 
-With `LLM_PROVIDER=fake` the app streams a canned itinerary and needs no API key.
+With `LLM_PROVIDER=fake` the app streams a canned itinerary and needs no model server.
 
 ### Settings
 
@@ -34,9 +34,8 @@ All settings come from environment variables (a `.env` file locally, `/etc/trave
 | `JWT_SECRET` | long random string | Signs the session token |
 | `JWT_EXPIRE_MINUTES` | `10080` | Session length (7 days) |
 | `COOKIE_SECURE` | `false` locally, `true` deployed | Send the cookie over HTTPS only |
-| `LLM_PROVIDER` | `fake` or `groq` | Which model client to use |
-| `GROQ_API_KEY` | `gsk_...` | Only when `LLM_PROVIDER=groq` |
-| `GROQ_MODEL` | `llama-3.3-70b-versatile` | Groq model name |
+| `LLM_PROVIDER` | `fake` or `llama` | Which model client to use |
+| `LLM_URL` | `http://127.0.0.1:8081` | llama-server's address, when `LLM_PROVIDER=llama` |
 
 ## Design
 
@@ -144,7 +143,7 @@ Status codes used: `200`, `201`, `204`, `401` (not logged in), `404` (missing or
 
 ### Where the model is called
 
-Only in `POST /api/trips/{trip_id}/itineraries`. The route loads the trip (checking it belongs to the user), builds a prompt from its fields plus the optional instructions, and streams the model's answer to the browser as Server-Sent Events. The model client is chosen by `LLM_PROVIDER`: Groq in production, a fake streaming model in tests and offline development ([ADR-0005](docs/adr/0005-groq-with-fake-model.md)). Event format and failure handling are in [docs/design/itinerary-streaming.md](docs/design/itinerary-streaming.md).
+Only in `POST /api/trips/{trip_id}/itineraries`. The route loads the trip (checking it belongs to the user), builds a prompt from its fields plus the optional instructions, and streams the model's answer to the browser as Server-Sent Events. The model client is chosen by `LLM_PROVIDER`: in production, Gemma 4 E4B served by llama.cpp's `llama-server` on the same machine; in tests and offline development, a fake streaming model ([ADR-0010](docs/adr/0010-gemma-on-llama-server.md)). Event format and failure handling are in [docs/design/itinerary-streaming.md](docs/design/itinerary-streaming.md).
 
 ### Architecture
 
@@ -154,7 +153,7 @@ flowchart LR
     A -- "static pages" --> B
     A -- "SSE tokens" --> B
     A -- "SQLAlchemy" --> D[(Neon Postgres)]
-    A -- "streaming chat completion" --> G[Groq API]
+    A -- "streaming chat completion<br/>127.0.0.1:8081" --> G[llama-server<br/>Gemma 4 E4B, same server]
 ```
 
 ## Course requirements

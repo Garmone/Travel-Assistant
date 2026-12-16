@@ -1,6 +1,6 @@
 # Design: itinerary streaming
 
-How `POST /api/trips/{trip_id}/itineraries` turns a trip into a streamed, saved itinerary, and how every failure is reported. Product rules are in [PRD-0003](../prd/0003-itinerary-generation.md); the decisions behind this are [ADR-0005](../adr/0005-groq-with-fake-model.md), [ADR-0006](../adr/0006-sse-streaming-save-on-completion.md) and [ADR-0007](../adr/0007-itineraries-as-versions.md).
+How `POST /api/trips/{trip_id}/itineraries` turns a trip into a streamed, saved itinerary, and how every failure is reported. Product rules are in [PRD-0003](../prd/0003-itinerary-generation.md); the decisions behind this are [ADR-0010](../adr/0010-gemma-on-llama-server.md), [ADR-0006](../adr/0006-sse-streaming-save-on-completion.md) and [ADR-0007](../adr/0007-itineraries-as-versions.md).
 
 ## Flow
 
@@ -9,7 +9,7 @@ sequenceDiagram
     participant B as Browser (trip.js)
     participant A as FastAPI route
     participant D as Database
-    participant L as LLM client (Groq or fake)
+    participant L as LLM client (llama-server or fake)
 
     B->>A: POST /api/trips/7/itineraries {instructions}
     A->>A: get_current_user (cookie)
@@ -18,7 +18,7 @@ sequenceDiagram
         A-->>B: 404 JSON error
     end
     A->>L: open_stream(messages)
-    alt rate limit / unreachable / no key
+    alt busy / unreachable / error
         A-->>B: 429 / 503 / 502 JSON error
     end
     A-->>B: 200 text/event-stream
@@ -37,7 +37,8 @@ sequenceDiagram
 ## Components
 
 - **`app/llm/base.py`:** `LLMClient` protocol with `async def open_stream(messages) -> ChatStream`. `open_stream` makes the request and raises before returning if the provider refuses it. `ChatStream` is an async iterator of text chunks; after iteration it exposes `usage` (`input_tokens`, `output_tokens`, may be `None`) and `model`. Errors are `LLMError` subclasses: `LLMRateLimited`, `LLMUnavailable`, `LLMFailed`.
-- **`app/llm/groq.py`:** wraps `AsyncGroq().chat.completions.create(..., stream=True)`. Maps `groq.RateLimitError` → `LLMRateLimited`, `AuthenticationError` / `APIConnectionError` / `APITimeoutError` → `LLMUnavailable`, any other `APIError` → `LLMFailed`. Reads token usage from the final chunk if the SDK provides it. Request timeout around 30 s.
+- **`app/llm/llama.py`:** `LlamaClient` streams `POST {LLM_URL}/v1/chat/completions` from llama-server with `httpx` (`stream: true`, `chat_template_kwargs: {"enable_thinking": false}`) and parses its `data:` lines. A connection error or a `503` (model still loading) → `LLMUnavailable`; any other non-`200` or a read timeout → `LLMFailed`. Reads token counts from the final chunk's `usage` (or `timings`). Connect timeout a few seconds; read timeout around 60 s between chunks, since a whole itinerary takes 25–45 s.
+- **Concurrency limit:** the CPU is shared, so the route holds an `asyncio.Semaphore` (size 2) around the generation. If no slot is free, it answers `429 llm_rate_limited` straight away instead of queueing the user behind someone else's itinerary. The fake client goes through the same limit, so tests can cover it.
 - **`app/llm/fake.py`:** `FakeClient` yields a fixed itinerary built from the trip's dates, a few words at a time with a ~20 ms delay. `FailingFakeClient` yields a few chunks then raises `LLMFailed`, for tests.
 - **`app/llm/prompts.py`:** `build_messages(trip, instructions)` returns the system and user messages. Trip fields and instructions go inside clearly delimited data in the user message.
 - **`app/routers/itineraries.py`:** the route described below.
@@ -77,9 +78,9 @@ Exactly one `done` or `error` ends every stream that started.
 | Not logged in | Dependency rejects | `401 not_authenticated` | Redirect to login |
 | Trip missing or someone else's | Ownership filter finds nothing | `404 trip_not_found` | "Trip not found." |
 | Instructions too long | Pydantic | `422` | Shown under the field |
-| `GROQ_API_KEY` missing or invalid | `open_stream` raises `LLMUnavailable` | `503 llm_unavailable` | "The AI service is not available right now." |
-| Groq rate limit | `open_stream` raises `LLMRateLimited` | `429 llm_rate_limited` | "The AI service is busy right now. Try again in a minute." |
-| Groq unreachable or 5xx before streaming | `LLMUnavailable` / `LLMFailed` | `503` / `502` | "The AI service failed to respond. Try again." |
+| llama-server not running or still loading | `open_stream` raises `LLMUnavailable` | `503 llm_unavailable` | "The AI service is not available right now." |
+| Both generation slots in use | Semaphore has no free slot | `429 llm_rate_limited` | "The AI service is busy right now. Try again in a minute." |
+| llama-server errors before streaming | `open_stream` raises `LLMFailed` | `502 llm_failed` | "The AI service failed to respond. Try again." |
 | Error during the stream | Generator catches it | `event: error` | Same as above; partial text kept and marked "Not saved" |
 | User closes the tab | Generator is cancelled | none | Nothing saved |
 
@@ -92,11 +93,12 @@ Exactly one `done` or `error` ends every stream that started.
 
 ## Measuring latency for the report
 
-A script in `scripts/measure_latency.py` calls the deployed endpoint (or the Groq client directly) 20 times with the same trip, records time to first token and total time, and prints median and 95th percentile. Cost per request = average input tokens × input price + average output tokens × output price, at Groq's paid prices for the model used. The token counts saved on each itinerary row can confirm the averages.
+A script in `scripts/measure_latency.py` calls the deployed endpoint (or llama-server directly) 20 times with the same trip, records time to first token and total time, and prints median and 95th percentile. Use a new prompt each time, or llama-server's prompt cache makes the first token look faster than it is. There is no per-token price: the model runs on a server we already have, so the cost per request is close to zero. For comparison, the report can price the same average token counts at a hosted provider's rates. The token counts saved on each itinerary row confirm the averages. The benchmark in [ADR-0010](../adr/0010-gemma-on-llama-server.md) gives the expected range.
 
 ## Risks
 
 - **Proxy buffering** could deliver the stream in one block. Caddy flushes `text/event-stream` responses immediately ([ADR-0009](../adr/0009-own-server-behind-caddy.md)); the headers above and not adding `GZipMiddleware` keep it that way. Check on the deployed app.
-- **Groq free-plan limits** during the demo. The `429` path must be tested before the defence; keep a fallback model name ready in `GROQ_MODEL`.
+- **Slow generation on a shared CPU.** An itinerary takes 25–45 s, and two at once each run at about half speed. Streaming keeps the page alive; the concurrency limit stops a third user from making both slower.
+- **Invented places.** A 4B model sometimes names places that don't exist or are in another city. The page says to check places before going; the system prompt asks it to name only places it is sure of.
 - **Prompt injection** through trip fields or instructions can only change the itinerary text the same user sees, which is rendered as plain text. Low impact.
 - **Model ignores the output format.** Acceptable; the text is still shown and saved as-is.

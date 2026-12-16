@@ -1,6 +1,6 @@
 # ADR-0002: Stack
 
-- **Status:** Accepted. Hosting superseded by [ADR-0009](0009-own-server-behind-caddy.md)
+- **Status:** Accepted. Hosting superseded by [ADR-0009](0009-own-server-behind-caddy.md); the model provider (`groq`) by [ADR-0010](0010-gemma-on-llama-server.md)
 - **Date:** 2026-12-09
 
 ## Context

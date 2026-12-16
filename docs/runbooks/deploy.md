@@ -2,6 +2,8 @@
 
 The app runs on 137.74.163.216 at **https://137-74-163-216.sslip.io** ([ADR-0009](../adr/0009-own-server-behind-caddy.md)). Caddy handles HTTPS and proxies to uvicorn on `127.0.0.1:8000`. systemd keeps uvicorn running, and the database is on Neon. The files used on the server are in [`deploy/`](../../deploy/).
 
+> **Pending: the model moves onto this server** ([ADR-0010](../adr/0010-gemma-on-llama-server.md)). Gemma 4 E4B will run under `llama-server` on `127.0.0.1:8081`, with a 2 GB swap file, both installed by `setup-server.sh`. That isn't built yet: the script still asks for a Groq key and writes `LLM_PROVIDER=groq`. Until it changes, leave the Groq prompt empty; nothing uses the model before itinerary generation ships.
+
 | What | Where on the server |
 |---|---|
 | Code (a clone of `main`) | `/srv/travel-assistant`, owned by user `travel` |
@@ -21,14 +23,14 @@ The app runs on 137.74.163.216 at **https://137-74-163-216.sslip.io** ([ADR-0009
 The root steps are in [`deploy/setup-server.sh`](../../deploy/setup-server.sh). It skips what's already done, so it's safe to run again.
 
 1. **Neon:** create a free project (region in the EU, e.g. Frankfurt). Copy the **direct** (not pooled) connection string. It looks like `postgresql://user:pass@host/db?sslmode=require`; `config.py` rewrites the scheme to `postgresql+psycopg://`.
-2. **Groq:** create a free API key at console.groq.com.
+2. **Model:** nothing to create. There is no account or API key ([ADR-0010](../adr/0010-gemma-on-llama-server.md)).
 3. **Deploy key** (on a laptop with `gh` logged in): create a key pair for GitHub Actions and store the private half and the server's host key as repository secrets. Keep the `.pub` for the next step, then delete both files.
    ```bash
    ssh-keygen -t ed25519 -N "" -C github-actions-deploy -f deploy_ed25519
    gh secret set DEPLOY_SSH_KEY < deploy_ed25519
    ssh ngarmo@137.74.163.216 'echo "137.74.163.216 $(cut -d" " -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"' | gh secret set DEPLOY_KNOWN_HOSTS
    ```
-4. **Server** (`main` must already contain `deploy/`): copy the script up and run it with sudo. It asks for the Neon string and the Groq key, so they never leave your terminal.
+4. **Server** (`main` must already contain `deploy/`): copy the script up and run it with sudo. It asks for the Neon string (and, until ADR-0010 is built, a Groq key: leave it empty), so it never leaves your terminal.
    ```bash
    scp deploy/setup-server.sh ngarmo@137.74.163.216:
    ssh -t ngarmo@137.74.163.216 "sudo bash setup-server.sh '$(cat deploy_ed25519.pub)'"
@@ -67,7 +69,8 @@ The root steps are in [`deploy/setup-server.sh`](../../deploy/setup-server.sh). 
 ## Before the defence
 
 - Open the URL and log in once to check it's up. There's no cold start, but the server could have rebooted or Neon's compute could be suspended.
-- Have a test account ready with one trip and one saved itinerary, in case Groq rate-limits during the demo.
+- Have a test account ready with one trip and one saved itinerary, in case the model is slow or busy during the demo.
+- Once the model is on the server: `systemctl status llama-server` is active, and generate one itinerary before presenting.
 
 ## Gotchas
 

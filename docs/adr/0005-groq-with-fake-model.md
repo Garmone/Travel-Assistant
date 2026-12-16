@@ -1,6 +1,6 @@
 # ADR-0005: Groq in production, a fake model for tests and offline development
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0010](0010-gemma-on-llama-server.md)
 - **Date:** 2026-12-09
 
 ## Context

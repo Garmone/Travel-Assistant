@@ -19,7 +19,7 @@ The three group members, on every push; the lecturer, who checks the extension w
 ## Non-goals
 
 - Browser or end-to-end tests of the HTML pages.
-- Tests against the real Groq API or Neon.
+- Tests against the real model (llama-server) or Neon.
 - Coverage targets.
 
 ## Requirements
