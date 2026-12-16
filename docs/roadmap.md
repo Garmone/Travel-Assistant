@@ -9,10 +9,8 @@ Deadlines: **M2** Fri 11 Dec (login and one page at a public URL) · **Defence**
 
 ## Now
 
-- **M2 skeleton, due Fri 11 Dec.** Code done and tested locally: project setup, `users` table + first migration, register/login/logout/me ([PRD-0001](prd/0001-accounts.md)), shared error format, health route, landing, login, register and empty trips pages, auth tests.
-  Trips CRUD is also done ([PRD-0002](prd/0002-trips.md)), checked in a browser.
-  Hosting moved from Render to our own server at https://137-74-163-216.sslip.io ([ADR-0009](adr/0009-own-server-behind-caddy.md)). The `deploy/` files, CI deploy job and [runbook](runbooks/deploy.md) are written.
-  Next step: commit and push, set the deploy secrets, run `deploy/setup-server.sh` with sudo (runbook), then the verify steps. Leave its Groq key prompt empty: the model will run on our server instead ([ADR-0010](adr/0010-gemma-on-llama-server.md)), and nothing calls it yet. Blockers: a Neon project; the sudo password on the server (only the owner has it).
+- **First deploy to our server** ([ADR-0009](adr/0009-own-server-behind-caddy.md)). Accounts and trips are built and tested. The `deploy/` files, the CI deploy job and the [runbook](runbooks/deploy.md) are pushed, and the deploy secrets are set. The server itself isn't set up yet, so https://137-74-163-216.sslip.io doesn't answer. The CI `deploy` job is skipped until the `DEPLOY_ENABLED` repository variable is set.
+  Next step: create the Neon project, run `deploy/setup-server.sh` with sudo (runbook step 4), set `DEPLOY_ENABLED` (step 5), then the verify steps. Leave its Groq key prompt empty: the model will run on our server instead ([ADR-0010](adr/0010-gemma-on-llama-server.md)), and nothing calls it yet. Blockers: a Neon project; the sudo password on the server (only the owner has it).
 
 ## Next
 

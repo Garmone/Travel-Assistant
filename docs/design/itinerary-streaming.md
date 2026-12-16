@@ -36,9 +36,9 @@ sequenceDiagram
 
 ## Components
 
-- **`app/llm/base.py`:** `LLMClient` protocol with `async def open_stream(messages) -> ChatStream`. `open_stream` makes the request and raises before returning if the provider refuses it. `ChatStream` is an async iterator of text chunks; after iteration it exposes `usage` (`input_tokens`, `output_tokens`, may be `None`) and `model`. Errors are `LLMError` subclasses: `LLMRateLimited`, `LLMUnavailable`, `LLMFailed`.
+- **`app/llm/base.py`:** `LLMClient` protocol with `async def open_stream(messages) -> ChatStream`. `open_stream` makes the request and raises before returning if the provider refuses it. `ChatStream` is an async iterator of text chunks; after iteration it exposes `usage` (`input_tokens`, `output_tokens`, may be `None`) and `model`. Errors are `LLMError` subclasses: `LLMUnavailable`, `LLMFailed`. llama-server has no rate limit, so a `429` only comes from the concurrency limit below.
 - **`app/llm/llama.py`:** `LlamaClient` streams `POST {LLM_URL}/v1/chat/completions` from llama-server with `httpx` (`stream: true`, `chat_template_kwargs: {"enable_thinking": false}`) and parses its `data:` lines. A connection error or a `503` (model still loading) → `LLMUnavailable`; any other non-`200` or a read timeout → `LLMFailed`. Reads token counts from the final chunk's `usage` (or `timings`). Connect timeout a few seconds; read timeout around 60 s between chunks, since a whole itinerary takes 25–45 s.
-- **Concurrency limit:** the CPU is shared, so the route holds an `asyncio.Semaphore` (size 2) around the generation. If no slot is free, it answers `429 llm_rate_limited` straight away instead of queueing the user behind someone else's itinerary. The fake client goes through the same limit, so tests can cover it.
+- **Concurrency limit:** the CPU is shared, so the route holds an `asyncio.Semaphore` (size 2) around the generation. If no slot is free, it answers `429 llm_busy` straight away instead of queueing the user behind someone else's itinerary. The fake client goes through the same limit, so tests can cover it.
 - **`app/llm/fake.py`:** `FakeClient` yields a fixed itinerary built from the trip's dates, a few words at a time with a ~20 ms delay. `FailingFakeClient` yields a few chunks then raises `LLMFailed`, for tests.
 - **`app/llm/prompts.py`:** `build_messages(trip, instructions)` returns the system and user messages. Trip fields and instructions go inside clearly delimited data in the user message.
 - **`app/routers/itineraries.py`:** the route described below.
@@ -79,7 +79,7 @@ Exactly one `done` or `error` ends every stream that started.
 | Trip missing or someone else's | Ownership filter finds nothing | `404 trip_not_found` | "Trip not found." |
 | Instructions too long | Pydantic | `422` | Shown under the field |
 | llama-server not running or still loading | `open_stream` raises `LLMUnavailable` | `503 llm_unavailable` | "The AI service is not available right now." |
-| Both generation slots in use | Semaphore has no free slot | `429 llm_rate_limited` | "The AI service is busy right now. Try again in a minute." |
+| Both generation slots in use | Semaphore has no free slot | `429 llm_busy` | "The AI service is busy right now. Try again in a minute." |
 | llama-server errors before streaming | `open_stream` raises `LLMFailed` | `502 llm_failed` | "The AI service failed to respond. Try again." |
 | Error during the stream | Generator catches it | `event: error` | Same as above; partial text kept and marked "Not saved" |
 | User closes the tab | Generator is cancelled | none | Nothing saved |

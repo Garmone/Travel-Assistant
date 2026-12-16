@@ -21,7 +21,7 @@ def create_app() -> FastAPI:
 
     @app.get("/api/health", tags=["health"])
     def health() -> dict[str, str]:
-        """Liveness check for Render. Doesn't touch the database, so Neon can sleep."""
+        """Liveness check for the deploy script. Doesn't touch the database, so Neon can sleep."""
         return {"status": "ok"}
 
     # Mounted last so it doesn't shadow /api or /docs.

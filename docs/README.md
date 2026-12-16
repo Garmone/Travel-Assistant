@@ -38,6 +38,6 @@ The report needs one architecture diagram and three design decisions with the re
 
 ## Rules
 
-- ADRs are never edited after they're accepted, except for their status line. A changed decision gets a new ADR that supersedes the old one.
+- ADRs are never edited after they're accepted, except for their status line. A changed decision gets a new ADR that supersedes the old one. The one exception is the library list in [ADR-0002](adr/0002-stack.md), which that ADR says to keep current.
 - Number files in order: `0001-short-title.md`.
 - If a document no longer matches the code, fix it or delete it. A stale document is worse than none.

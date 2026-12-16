@@ -40,12 +40,12 @@ app/
   schemas.py       # Pydantic request/response models
   security.py      # hashing, JWT, get_current_user dependency
   errors.py        # error format and exception handlers
-  routers/         # auth.py, trips.py, itineraries.py
-  llm/             # base.py (interface), llama.py, fake.py, prompts.py
+  routers/         # auth.py, trips.py; itineraries.py not built yet
+  llm/             # not built yet: base.py (interface), llama.py, fake.py, prompts.py
 static/            # *.html, css/, js/
 alembic/           # migrations
 tests/             # pytest, uses SQLite and the fake model
-scripts/           # one-off tools, e.g. measure_latency.py for the report
+scripts/           # not built yet: one-off tools, e.g. measure_latency.py for the report
 deploy/            # systemd unit, Caddy site and deploy script for the server
 ```
 

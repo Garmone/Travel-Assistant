@@ -36,7 +36,11 @@ The root steps are in [`deploy/setup-server.sh`](../../deploy/setup-server.sh). 
    ssh -t ngarmo@137.74.163.216 "sudo bash setup-server.sh '$(cat deploy_ed25519.pub)'"
    ```
    It creates the `travel` user, clones the repo into `/srv/travel-assistant` and installs uv and the dependencies. It then writes `/etc/travel-assistant.env` (with a fresh `JWT_SECRET`), installs and starts the systemd unit, and adds the sudoers rule and the deploy key. Finally it copies `deploy/Caddyfile` to `/etc/caddy/travel-assistant.caddy` and imports it, restarts Caddy, opens 443 in ufw if ufw is active, and checks `/api/health`.
-5. If `https://137-74-163-216.sslip.io` doesn't answer, check that 443 is open in the OVH network firewall, then read Caddy's log.
+5. Turn on deploys from CI. Until this variable is set, the `deploy` job is skipped:
+   ```bash
+   gh variable set DEPLOY_ENABLED --body true
+   ```
+6. If `https://137-74-163-216.sslip.io` doesn't answer, check that 443 is open in the OVH network firewall, then read Caddy's log.
 
 ## Routine deploy
 
@@ -57,7 +61,7 @@ The root steps are in [`deploy/setup-server.sh`](../../deploy/setup-server.sh). 
 
 1. Open `https://137-74-163-216.sslip.io/api/health` and expect `200`.
 2. Open `/docs` and check the routes are there.
-3. Run the brief's test in a private window: register a new account, create a trip, generate an itinerary and watch it stream word by word, log out, log back in, and find the trip and itinerary.
+3. Run the brief's test in a private window: register a new account, create a trip, generate an itinerary (once itinerary generation ships) and watch it stream word by word, log out, log back in, and find the trip and itinerary.
 4. Log in as a second new account and check the first account's trip URL gives "Trip not found."
 5. In Neon's SQL editor, `SELECT email, password_hash FROM users ORDER BY id DESC LIMIT 2;` shows Argon2 hashes.
 

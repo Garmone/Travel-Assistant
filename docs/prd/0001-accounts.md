@@ -1,6 +1,6 @@
 # PRD-0001: Accounts
 
-- **Status:** Accepted
+- **Status:** Shipped
 - **Date:** 2026-12-09
 
 ## Problem
@@ -36,11 +36,13 @@ Any traveller, the first time they open the app and every time they come back.
 
 - [ ] Registering with a new email logs the user in and shows their (empty) trips page.
 - [ ] Registering twice with the same email returns `409` and a readable message on the form.
-- [ ] A wrong password shows "Wrong email or password." and returns `401`.
+- [x] A wrong password shows "Wrong email or password." and returns `401`.
 - [ ] After log out, opening `/trips.html` redirects to the login page.
-- [ ] Closing the browser and coming back within 7 days still shows the user's trips without logging in again.
-- [ ] The `password_hash` column starts with `$argon2`.
+- [x] Closing the browser and coming back within 7 days still shows the user's trips without logging in again.
+- [x] The `password_hash` column starts with `$argon2`.
 - [ ] Forms can be filled and submitted with the keyboard alone, and errors are announced next to the field.
+
+The ticked items are covered by `tests/test_auth.py`. The others need a check in a browser.
 
 ## Open questions
 

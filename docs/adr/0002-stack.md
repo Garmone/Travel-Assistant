@@ -14,7 +14,7 @@ The brief fixes some choices: FastAPI for the API, a relational database with a 
 - **SQLAlchemy 2.0 ORM** for all database access, **Alembic** for migrations.
 - **SQLite** locally and in tests; **PostgreSQL on Neon** (free plan) deployed, through psycopg 3. Same code, different `DATABASE_URL`.
 - **Render** free web service for hosting.
-- Libraries: `fastapi[standard]`, `pydantic-settings`, `sqlalchemy`, `alembic`, `psycopg[binary]`, `pwdlib[argon2]`, `pyjwt`, `groq`; dev: `pytest`, `ruff`.
+- Libraries: `fastapi[standard]`, `pydantic-settings`, `sqlalchemy`, `alembic`, `psycopg[binary]`, `pwdlib[argon2]`, `pyjwt`; dev: `pytest`, `ruff`.
 
 ## Alternatives considered
 

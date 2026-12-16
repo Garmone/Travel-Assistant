@@ -6,7 +6,7 @@ A web app that plans trips. You describe a trip (where, when, budget, what you l
 
 Final project for Web Systems (34621), Universidad San Jorge, 2026–2027.
 
-- **Live:** https://137-74-163-216.sslip.io
+- **Live:** https://137-74-163-216.sslip.io (not up yet: the server setup is pending, see the [roadmap](docs/roadmap.md))
 - **Team:** Nicolás Garcia, Ricardo Buxton, Sami Ait Aissi
 
 ## Run it locally
@@ -22,7 +22,7 @@ uv run uvicorn app.main:app --reload
 
 Open http://localhost:8000 for the app and http://localhost:8000/docs for the API documentation.
 
-With `LLM_PROVIDER=fake` the app streams a canned itinerary and needs no model server.
+With `LLM_PROVIDER=fake` the app needs no model server; once itinerary generation is built, it streams a canned itinerary.
 
 ### Settings
 
@@ -36,6 +36,8 @@ All settings come from environment variables (a `.env` file locally, `/etc/trave
 | `COOKIE_SECURE` | `false` locally, `true` deployed | Send the cookie over HTTPS only |
 | `LLM_PROVIDER` | `fake` or `llama` | Which model client to use |
 | `LLM_URL` | `http://127.0.0.1:8081` | llama-server's address, when `LLM_PROVIDER=llama` |
+
+`LLM_PROVIDER=llama` and `LLM_URL` come with the model on the server ([ADR-0010](docs/adr/0010-gemma-on-llama-server.md)), which isn't built yet. Until then `app/config.py` accepts only `fake` (and the old `groq`), so keep `LLM_PROVIDER=fake`.
 
 ## Design
 
@@ -134,12 +136,12 @@ Validation errors (`422`) add a `fields` list so the pages can show each message
 | `GET` | `/api/trips/{trip_id}` | ✓ | `200` | |
 | `PATCH` | `/api/trips/{trip_id}` | ✓ | `200` | |
 | `DELETE` | `/api/trips/{trip_id}` | ✓ | `204` | Also deletes its itineraries |
-| `GET` | `/api/trips/{trip_id}/itineraries` | ✓ | `200` | Newest first |
-| `POST` | `/api/trips/{trip_id}/itineraries` | ✓ | `200` SSE | **Calls the model.** Streams the itinerary, saves it when done |
-| `DELETE` | `/api/trips/{trip_id}/itineraries/{itinerary_id}` | ✓ | `204` | |
+| `GET` | `/api/trips/{trip_id}/itineraries` | ✓ | `200` | Newest first. *Planned* ([PRD-0003](docs/prd/0003-itinerary-generation.md)) |
+| `POST` | `/api/trips/{trip_id}/itineraries` | ✓ | `200` SSE | **Calls the model.** Streams the itinerary, saves it when done. *Planned* |
+| `DELETE` | `/api/trips/{trip_id}/itineraries/{itinerary_id}` | ✓ | `204` | *Planned* |
 | `GET` | `/api/health` | – | `200` | Checked by the deploy script |
 
-Status codes used: `200`, `201`, `204`, `401` (not logged in), `404` (missing or not yours), `409` (conflict), `422` (invalid input), `429` (model rate limit reached), `502`/`503` (model failed or unavailable).
+Status codes used: `200`, `201`, `204`, `401` (not logged in), `404` (missing or not yours), `409` (conflict), `422` (invalid input), `429` (model busy: both generation slots in use), `502`/`503` (model failed or unavailable).
 
 ### Where the model is called
 
