@@ -7,7 +7,7 @@ The app runs on 137.74.163.216 at **https://137-74-163-216.sslip.io** ([ADR-0009
 | Code (a clone of `main`) | `/srv/travel-assistant`, owned by user `travel` |
 | Settings and secrets | `/etc/travel-assistant.env` (`root:travel`, mode `640`) |
 | systemd unit | `/etc/systemd/system/travel-assistant.service`, copied from `deploy/` |
-| Caddy site | `deploy/Caddyfile`, imported from `/etc/caddy/Caddyfile` |
+| Caddy site | `/etc/caddy/travel-assistant.caddy`, copied from `deploy/Caddyfile` and imported from `/etc/caddy/Caddyfile` |
 | Restart permission for `travel` | `/etc/sudoers.d/travel-assistant` |
 
 ## When to use it
@@ -33,7 +33,7 @@ The root steps are in [`deploy/setup-server.sh`](../../deploy/setup-server.sh). 
    scp deploy/setup-server.sh ngarmo@137.74.163.216:
    ssh -t ngarmo@137.74.163.216 "sudo bash setup-server.sh '$(cat deploy_ed25519.pub)'"
    ```
-   It creates the `travel` user, clones the repo into `/srv/travel-assistant` and installs uv and the dependencies. It then writes `/etc/travel-assistant.env` (with a fresh `JWT_SECRET`), installs and starts the systemd unit, and adds the sudoers rule and the deploy key. Finally it imports `deploy/Caddyfile` into Caddy, restarts Caddy, opens 443 in ufw if ufw is active, and checks `/api/health`.
+   It creates the `travel` user, clones the repo into `/srv/travel-assistant` and installs uv and the dependencies. It then writes `/etc/travel-assistant.env` (with a fresh `JWT_SECRET`), installs and starts the systemd unit, and adds the sudoers rule and the deploy key. Finally it copies `deploy/Caddyfile` to `/etc/caddy/travel-assistant.caddy` and imports it, restarts Caddy, opens 443 in ufw if ufw is active, and checks `/api/health`.
 5. If `https://137-74-163-216.sslip.io` doesn't answer, check that 443 is open in the OVH network firewall, then read Caddy's log.
 
 ## Routine deploy
@@ -44,7 +44,7 @@ The root steps are in [`deploy/setup-server.sh`](../../deploy/setup-server.sh). 
 
 **By hand**, for example when Actions is down: `ssh -t ngarmo@137.74.163.216 'sudo -iu travel bash /srv/travel-assistant/deploy/deploy.sh'`.
 
-**Changes to `deploy/`** aren't applied by a deploy. After a change to the unit, copy it again and run `systemctl daemon-reload` and `systemctl restart travel-assistant`. After a change to `deploy/Caddyfile`, run `systemctl restart caddy`: the global Caddyfile has `admin off`, so `reload` doesn't work.
+**Changes to the unit or `deploy/Caddyfile`** aren't applied by a deploy. Run `setup-server.sh` again from your own checkout: it shows the diff against the installed copy and asks before installing it, then restarts the app and Caddy. Never point root or Caddy straight at files in `/srv/travel-assistant`: `travel`, and so any push to `main`, can write there. Use `systemctl restart caddy`, not `reload`: the global Caddyfile has `admin off`, so `reload` doesn't work.
 
 ## Logs
 

@@ -9,6 +9,29 @@ APP=/srv/travel-assistant
 ENV_FILE=/etc/travel-assistant.env
 DEPLOY_PUBKEY=${1:?Pass the deploy public key as the first argument}
 
+# The repo is writable by travel, so root never loads config from it directly: files are
+# copied to root-owned places, and a changed file is only copied after you've seen the diff.
+install_reviewed() {
+  local src dest=$2
+  # Work on a private copy, so the file installed is the one that was shown.
+  src=$(mktemp)
+  cp "$1" "$src"
+  if [ -f "$dest" ] && cmp -s "$src" "$dest"; then
+    echo "$dest is up to date."
+  elif [ -f "$dest" ]; then
+    diff -u "$dest" "$src" || true
+    read -rp "Install this change to $dest? [y/N] " answer
+    if [ "$answer" = y ]; then
+      install -m 644 -o root -g root "$src" "$dest"
+    else
+      echo "Left $dest as it is."
+    fi
+  else
+    install -m 644 -o root -g root "$src" "$dest"
+  fi
+  rm "$src"
+}
+
 echo "== User and code"
 id travel > /dev/null 2>&1 || useradd --system --create-home --shell /bin/bash travel
 [ -d "$APP/.git" ] || git clone "$REPO" "$APP"
@@ -37,7 +60,7 @@ else
 fi
 
 echo "== systemd unit"
-install -m 644 "$APP/deploy/travel-assistant.service" /etc/systemd/system/
+install_reviewed "$APP/deploy/travel-assistant.service" /etc/systemd/system/travel-assistant.service
 systemctl daemon-reload
 systemctl enable travel-assistant
 systemctl restart travel-assistant
@@ -58,7 +81,8 @@ chown travel:travel /home/travel/.ssh/authorized_keys
 chmod 600 /home/travel/.ssh/authorized_keys
 
 echo "== Caddy"
-import_line="import $APP/deploy/Caddyfile"
+install_reviewed "$APP/deploy/Caddyfile" /etc/caddy/travel-assistant.caddy
+import_line="import /etc/caddy/travel-assistant.caddy"
 if ! grep -qxF "$import_line" /etc/caddy/Caddyfile; then
   cp /etc/caddy/Caddyfile "/etc/caddy/Caddyfile.bak-$(date +%Y%m%d%H%M%S)"
   printf '\n%s\n' "$import_line" >> /etc/caddy/Caddyfile

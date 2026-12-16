@@ -22,6 +22,6 @@ Run the app on that server. systemd manages uvicorn, which listens only on `127.
 
 - The app never sleeps, and streaming works the same as locally.
 - We maintain the server: OS updates, the firewall, disk space. The certificate renews itself.
-- The deploy files (`deploy/`) are in the repo, so every member can read and explain them.
+- The deploy files (`deploy/`) are in the repo, so every member can read and explain them. The repo on the server is writable by the app user, so root and Caddy only load copies of these files from `/etc`, installed after a reviewed diff.
 - If the server is down, so is the app. There is no automatic failover.
 - `sslip.io` is a free third-party DNS service. If it stops answering, the fix is a real domain pointing at the same IP plus a one-line Caddyfile change.

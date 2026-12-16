@@ -1,4 +1,5 @@
-# Imported from /etc/caddy/Caddyfile. Caddy gets and renews the HTTPS certificate
+# setup-server.sh copies this to /etc/caddy/travel-assistant.caddy, which
+# /etc/caddy/Caddyfile imports. Caddy gets and renews the HTTPS certificate
 # for this name on its own. sslip.io resolves the name to 137.74.163.216.
 137-74-163-216.sslip.io {
 	reverse_proxy 127.0.0.1:8000 {
