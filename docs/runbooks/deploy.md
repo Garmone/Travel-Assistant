@@ -1,52 +1,77 @@
-# Runbook: deploy to Render with Neon
+# Runbook: deploy to our server with Neon
+
+The app runs on 137.74.163.216 at **https://137-74-163-216.sslip.io** ([ADR-0009](../adr/0009-own-server-behind-caddy.md)). Caddy handles HTTPS and proxies to uvicorn on `127.0.0.1:8000`. systemd keeps uvicorn running, and the database is on Neon. The files used on the server are in [`deploy/`](../../deploy/).
+
+| What | Where on the server |
+|---|---|
+| Code (a clone of `main`) | `/srv/travel-assistant`, owned by user `travel` |
+| Settings and secrets | `/etc/travel-assistant.env` (`root:travel`, mode `640`) |
+| systemd unit | `/etc/systemd/system/travel-assistant.service`, copied from `deploy/` |
+| Caddy site | `deploy/Caddyfile`, imported from `/etc/caddy/Caddyfile` |
+| Restart permission for `travel` | `/etc/sudoers.d/travel-assistant` |
 
 ## When to use it
 
-- First-time setup of the public URL (milestone M2).
-- Checking or fixing a deploy. Routine deploys happen on their own when `main` is pushed.
-- Before the defence, to wake the app and run the brief's test.
-
-None of these services should ask for a card. If one does, stop and ask the lecturer.
+- First-time setup of the server.
+- Checking or fixing a deploy. Routine deploys happen on their own when `main` is pushed and CI passes.
+- Before the defence, to run the brief's test.
 
 ## First-time setup
 
+The root steps are in [`deploy/setup-server.sh`](../../deploy/setup-server.sh). It skips what's already done, so it's safe to run again.
+
 1. **Neon:** create a free project (region in the EU, e.g. Frankfurt). Copy the **direct** (not pooled) connection string. It looks like `postgresql://user:pass@host/db?sslmode=require`; `config.py` rewrites the scheme to `postgresql+psycopg://`.
 2. **Groq:** create a free API key at console.groq.com.
-3. **JWT secret:** generate one locally with `uv run python -c "import secrets; print(secrets.token_urlsafe(48))"`.
-4. **Render:** *New → Web Service*, connect the GitHub repository, branch `main`, runtime Python, free instance type.
-   - Build command: `pip install uv && uv sync --frozen --no-dev`
-   - Start command: `.venv/bin/alembic upgrade head && .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-   - Health check path: `/api/health`
-   - Environment variables: `PYTHON_VERSION=3.12.8`, `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRE_MINUTES=10080`, `COOKIE_SECURE=true`, `LLM_PROVIDER=groq`, `GROQ_API_KEY`, `GROQ_MODEL`.
-5. Create the service and watch the deploy log until it says the app is live.
-6. Put the URL in the README.
+3. **Deploy key** (on a laptop with `gh` logged in): create a key pair for GitHub Actions and store the private half and the server's host key as repository secrets. Keep the `.pub` for the next step, then delete both files.
+   ```bash
+   ssh-keygen -t ed25519 -N "" -C github-actions-deploy -f deploy_ed25519
+   gh secret set DEPLOY_SSH_KEY < deploy_ed25519
+   ssh ngarmo@137.74.163.216 'echo "137.74.163.216 $(cut -d" " -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"' | gh secret set DEPLOY_KNOWN_HOSTS
+   ```
+4. **Server** (`main` must already contain `deploy/`): copy the script up and run it with sudo. It asks for the Neon string and the Groq key, so they never leave your terminal.
+   ```bash
+   scp deploy/setup-server.sh ngarmo@137.74.163.216:
+   ssh -t ngarmo@137.74.163.216 "sudo bash setup-server.sh '$(cat deploy_ed25519.pub)'"
+   ```
+   It creates the `travel` user, clones the repo into `/srv/travel-assistant` and installs uv and the dependencies. It then writes `/etc/travel-assistant.env` (with a fresh `JWT_SECRET`), installs and starts the systemd unit, and adds the sudoers rule and the deploy key. Finally it imports `deploy/Caddyfile` into Caddy, restarts Caddy, opens 443 in ufw if ufw is active, and checks `/api/health`.
+5. If `https://137-74-163-216.sslip.io` doesn't answer, check that 443 is open in the OVH network firewall, then read Caddy's log.
 
 ## Routine deploy
 
-1. Make sure CI is green on your branch or commit.
-2. Push to `main`. Render builds and deploys automatically; migrations run at start.
-3. Watch the deploy in the Render dashboard (*Events* and *Logs*).
+1. Push to `main`.
+2. In GitHub *Actions*, the `test` job runs first, then `deploy`. The deploy runs `deploy/deploy.sh` on the server: `git pull`, `uv sync`, restart. Migrations run before the app starts. The deploy waits for `/api/health`.
+3. A red `deploy` job means the app didn't come back up. Read the logs (below).
+
+**By hand**, for example when Actions is down: `ssh -t ngarmo@137.74.163.216 'sudo -iu travel bash /srv/travel-assistant/deploy/deploy.sh'`.
+
+**Changes to `deploy/`** aren't applied by a deploy. After a change to the unit, copy it again and run `systemctl daemon-reload` and `systemctl restart travel-assistant`. After a change to `deploy/Caddyfile`, run `systemctl restart caddy`: the global Caddyfile has `admin off`, so `reload` doesn't work.
+
+## Logs
+
+- App: `journalctl -u travel-assistant -f`
+- Caddy, including certificate errors: `journalctl -u caddy -f`
 
 ## Verify
 
-1. Open `https://<app>.onrender.com/api/health` and expect `200`. The first request after 15 idle minutes takes up to a minute.
+1. Open `https://137-74-163-216.sslip.io/api/health` and expect `200`.
 2. Open `/docs` and check the routes are there.
-3. Run the brief's test in a private window: register a new account, create a trip, generate an itinerary and watch it stream, log out, log back in, and find the trip and itinerary.
+3. Run the brief's test in a private window: register a new account, create a trip, generate an itinerary and watch it stream word by word, log out, log back in, and find the trip and itinerary.
 4. Log in as a second new account and check the first account's trip URL gives "Trip not found."
 5. In Neon's SQL editor, `SELECT email, password_hash FROM users ORDER BY id DESC LIMIT 2;` shows Argon2 hashes.
 
 ## Roll back
 
-- **Code:** in Render, *Events* → pick the last good deploy → *Rollback*. Then revert the bad commit on `main` so the next push doesn't redeploy it.
+- **Code:** `git revert` the bad commit and push to `main`; the deploy job ships the revert. If that's too slow, on the server run `sudo -iu travel git -C /srv/travel-assistant checkout <good sha>` and `systemctl restart travel-assistant`. Then run `sudo -iu travel git -C /srv/travel-assistant switch main` once `main` is fixed, or the next deploy's `git pull` fails.
 - **Migration:** a rollback doesn't undo a migration. If the bad deploy changed the schema, run `uv run alembic downgrade -1` locally with `DATABASE_URL` set to the Neon string, then roll back the code. Only downgrade migrations that don't drop data.
 
 ## Before the defence
 
-- 5 minutes before presenting, open the URL and log in once so the instance is awake.
+- Open the URL and log in once to check it's up. There's no cold start, but the server could have rebooted or Neon's compute could be suspended.
 - Have a test account ready with one trip and one saved itinerary, in case Groq rate-limits during the demo.
 
 ## Gotchas
 
 - Neon suspends idle compute, so the first query can fail on a stale connection: the engine uses `pool_pre_ping=True`.
 - The pooled Neon string (with `-pooler` in the host) runs PgBouncer in transaction mode, which conflicts with psycopg's prepared statements. Use the direct string.
-- Render's free plan has no pre-deploy command, which is why migrations run in the start command.
+- `travel`'s shell must stay `/bin/bash`: the deploy key's forced command runs through it.
+- If Caddy can't get a certificate, check that ports 80 and 443 are open in both ufw and the OVH network firewall.

@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     @field_validator("database_url")
     @classmethod
     def use_psycopg_driver(cls, url: str) -> str:
-        # Neon and Render hand out postgres:// or postgresql:// URLs; SQLAlchemy
+        # Neon hands out postgres:// or postgresql:// URLs; SQLAlchemy
         # needs the driver name to use psycopg 3.
         for prefix in ("postgres://", "postgresql://"):
             if url.startswith(prefix):

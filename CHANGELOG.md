@@ -14,4 +14,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Trips: create, list, view, edit and delete your own trips, with dates checked (end after start, at most 14 days) and other users' trips answered with 404.
 - Validation errors now carry readable, per-field messages.
 - GitHub Actions CI: ruff lint, format check and pytest on every push and pull request.
-- Project docs: README with the design (users, pages, tables, API routes, where the model is called), CLAUDE.md, PRDs 0001–0004, ADRs 0001–0008, streaming design note, deploy runbook and roadmap.
+- Deployment to our own server at https://137-74-163-216.sslip.io: Caddy for HTTPS, uvicorn under systemd, Neon Postgres, and a deploy job in CI after the tests pass on `main` ([ADR-0009](docs/adr/0009-own-server-behind-caddy.md)).
+- Project docs: README with the design (users, pages, tables, API routes, where the model is called), CLAUDE.md, PRDs 0001–0004, ADRs 0001–0009, streaming design note, deploy runbook and roadmap.

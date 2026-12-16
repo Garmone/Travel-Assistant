@@ -6,7 +6,7 @@ A web app that plans trips. You describe a trip (where, when, budget, what you l
 
 Final project for Web Systems (34621), Universidad San Jorge, 2026–2027.
 
-- **Live:** `<https://...onrender.com>` (Render free plan: the first request after 15 idle minutes takes about a minute)
+- **Live:** https://137-74-163-216.sslip.io
 - **Team:** Nicolás Garcia, Ricardo Buxton, Sami Ait Aissi
 
 ## Run it locally
@@ -26,7 +26,7 @@ With `LLM_PROVIDER=fake` the app streams a canned itinerary and needs no API key
 
 ### Settings
 
-All settings come from environment variables (a `.env` file locally, the Render dashboard in production).
+All settings come from environment variables (a `.env` file locally, `/etc/travel-assistant.env` on the server).
 
 | Variable | Example | Purpose |
 |---|---|---|
@@ -138,7 +138,7 @@ Validation errors (`422`) add a `fields` list so the pages can show each message
 | `GET` | `/api/trips/{trip_id}/itineraries` | ✓ | `200` | Newest first |
 | `POST` | `/api/trips/{trip_id}/itineraries` | ✓ | `200` SSE | **Calls the model.** Streams the itinerary, saves it when done |
 | `DELETE` | `/api/trips/{trip_id}/itineraries/{itinerary_id}` | ✓ | `204` | |
-| `GET` | `/api/health` | – | `200` | For Render's health check |
+| `GET` | `/api/health` | – | `200` | Checked by the deploy script |
 
 Status codes used: `200`, `201`, `204`, `401` (not logged in), `404` (missing or not yours), `409` (conflict), `422` (invalid input), `429` (model rate limit reached), `502`/`503` (model failed or unavailable).
 
@@ -150,7 +150,7 @@ Only in `POST /api/trips/{trip_id}/itineraries`. The route loads the trip (check
 
 ```mermaid
 flowchart LR
-    B[Browser<br/>HTML, CSS, JS] -- "fetch /api/*<br/>session cookie" --> A[FastAPI on Render]
+    B[Browser<br/>HTML, CSS, JS] -- "fetch /api/*<br/>session cookie" --> A[FastAPI on our server<br/>behind Caddy]
     A -- "static pages" --> B
     A -- "SSE tokens" --> B
     A -- "SQLAlchemy" --> D[(Neon Postgres)]

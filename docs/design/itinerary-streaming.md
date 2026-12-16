@@ -96,7 +96,7 @@ A script in `scripts/measure_latency.py` calls the deployed endpoint (or the Gro
 
 ## Risks
 
-- **Proxy buffering on Render** could deliver the stream in one block. Mitigated by the headers above and by not adding `GZipMiddleware`; check on the deployed app at M2.
+- **Proxy buffering** could deliver the stream in one block. Caddy flushes `text/event-stream` responses immediately ([ADR-0009](../adr/0009-own-server-behind-caddy.md)); the headers above and not adding `GZipMiddleware` keep it that way. Check on the deployed app.
 - **Groq free-plan limits** during the demo. The `429` path must be tested before the defence; keep a fallback model name ready in `GROQ_MODEL`.
 - **Prompt injection** through trip fields or instructions can only change the itinerary text the same user sees, which is rendered as plain text. Low impact.
 - **Model ignores the output format.** Acceptable; the text is still shown and saved as-is.

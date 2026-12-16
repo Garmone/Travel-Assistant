@@ -1,0 +1,23 @@
+# systemd unit for the app. Installed as /etc/systemd/system/travel-assistant.service.
+[Unit]
+Description=Travel Assistant (FastAPI)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=travel
+Group=travel
+WorkingDirectory=/srv/travel-assistant
+# DATABASE_URL, JWT_SECRET, GROQ_API_KEY and the other settings. Not in the repo.
+EnvironmentFile=/etc/travel-assistant.env
+# Migrations run before every start, so a deploy only needs a restart.
+ExecStartPre=/srv/travel-assistant/.venv/bin/alembic upgrade head
+# Only Caddy, on the same machine, can reach the app.
+ExecStart=/srv/travel-assistant/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,6 +1,6 @@
 # ADR-0002: Stack
 
-- **Status:** Accepted
+- **Status:** Accepted. Hosting superseded by [ADR-0009](0009-own-server-behind-caddy.md)
 - **Date:** 2026-12-09
 
 ## Context
