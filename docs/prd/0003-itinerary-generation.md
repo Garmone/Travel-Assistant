@@ -35,7 +35,7 @@ A logged-in traveller looking at one of their trips.
 - **Prompt:** a system prompt fixing the role and output format (a heading per day, "Day 1 — <date>", then morning, afternoon and evening, plus a short tips section), and a user message with the trip's fields and the instructions. The trip fields and instructions are data inside the prompt, not instructions that override the system prompt.
 - **Output display:** plain text with `white-space: pre-wrap`, inserted with `textContent`, never `innerHTML`. The output region is an `aria-live="polite"` area so screen readers hear progress. A short note under it says the plan is AI-generated and places should be checked before going ([ADR-0010](../adr/0010-gemma-on-llama-server.md)).
 - **Saving:** one `itineraries` row per completed generation, with `content`, `instructions`, `model`, `latency_ms`, `input_tokens`, `output_tokens`. Nothing is saved if the generation fails or the user leaves mid-stream ([ADR-0006](../adr/0006-sse-streaming-save-on-completion.md)).
-- **Failures:** too many generations running at once → "The AI service is busy right now. Try again in a minute." The model server erroring → "The AI service failed to respond. Try again." The model server not running → `503`. The message replaces the status line; any partial text is kept on screen but marked as not saved.
+- **Failures:** too many generations running at once → "The AI service is busy right now. Try again in a minute." The model server erroring → "The AI service failed to respond. Try again." The model server not running or still loading → `503`, "The AI service is not available right now." The message replaces the status line; any partial text is kept on screen but marked as not saved.
 - **Ownership:** the trip must belong to the current user (`404` otherwise), checked before the model is called.
 
 ## Acceptance criteria
@@ -49,4 +49,4 @@ A logged-in traveller looking at one of their trips.
 
 ## Open questions
 
-- Does a system-prompt rule ("only name places you are sure exist in this city") reduce invented places without making plans vague? Test it on the ADR-0010 trips.
+- Does a system-prompt rule ("only name places you are sure exist in this city") reduce invented places without making plans vague? To settle it: once llama-server runs on the server, generate the three round-2 trips from ADR-0010 twice with the rule and twice without. Count invented or misplaced places, check the plans still name specific places, and record the result here. Keep the rule only if it cuts the errors without making plans vaguer.

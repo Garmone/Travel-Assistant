@@ -26,7 +26,7 @@ Where each kind of knowledge lives. Agents: read only what the task needs.
 
 ## For the report
 
-The report needs one architecture diagram and three design decisions with the rejected alternative. The diagram is in the README; good candidates for the three decisions are ADR-0004 (auth), ADR-0006 (streaming) and ADR-0007 (data model), since each has a clear rejected option.
+The report needs one architecture diagram and three design decisions with the rejected alternative. The diagram is in the README. The three decisions are ADR-0004 (auth: an HttpOnly cookie, not `localStorage`), ADR-0006 (streaming: save on completion, not a status column) and ADR-0010 (the model on our server, not Groq, backed by the benchmark). ADR-0010 also leads into the latency and cost section.
 
 ## Lifecycle of a feature
 

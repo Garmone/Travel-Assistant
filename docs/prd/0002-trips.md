@@ -45,7 +45,9 @@ A logged-in traveller planning one or more trips.
 - [x] User B requesting user A's trip ID with `GET`, `PATCH` or `DELETE` gets `404` and A's trip is unchanged.
 - [x] An end date before the start date, or a trip longer than 14 days, returns `422` with a message shown next to the field.
 - [ ] Deleting a trip also removes its itineraries. (Cascade is in the schema; test it once itineraries exist.)
-- [x] The whole flow works with the keyboard alone.
+- [ ] The whole flow works with the keyboard alone.
+
+The keyboard item needs a check in a browser.
 
 ## Open questions
 

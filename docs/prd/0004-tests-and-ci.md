@@ -37,8 +37,8 @@ The three group members, on every push; the lecturer, who checks the extension w
 
 ## Acceptance criteria
 
-- [ ] `uv run pytest` passes locally with no network access.
-- [ ] A push to `main` triggers the workflow and it goes green.
+- [x] `uv run pytest` passes locally with no network access.
+- [x] A push to `main` triggers the workflow and it goes green.
 - [ ] Breaking an ownership check on purpose makes CI fail.
 - [ ] The report explains what is tested and shows a passing run.
 

@@ -30,7 +30,7 @@ All settings come from environment variables (a `.env` file locally, `/etc/trave
 
 | Variable | Example | Purpose |
 |---|---|---|
-| `DATABASE_URL` | `sqlite:///./dev.db` | SQLite locally, Neon Postgres in production |
+| `DATABASE_URL` | `sqlite:///./dev.db` | SQLite (or the Neon `dev` branch) locally, the Neon `production` branch deployed. Always Neon's direct string, not the pooled one |
 | `JWT_SECRET` | long random string | Signs the session token |
 | `JWT_EXPIRE_MINUTES` | `10080` | Session length (7 days) |
 | `COOKIE_SECURE` | `false` locally, `true` deployed | Send the cookie over HTTPS only |
@@ -62,11 +62,11 @@ Plain HTML, CSS and JavaScript served by FastAPI from `static/`. Every page work
 | `/register.html` | Registration form |
 | `/login.html` | Login form |
 | `/trips.html` | The user's trips, and a form to create one |
-| `/trip.html?id=N` | One trip: its details (editable), the *Generate itinerary* button, the streaming output and the list of saved versions |
+| `/trip.html?id=N` | One trip: its details (editable) and a delete button. *Planned* ([PRD-0003](docs/prd/0003-itinerary-generation.md)): the *Generate itinerary* button, the streaming output and the list of saved versions |
 
 ### Data model
 
-Three tables, each owned through the one above it.
+Three tables, each owned through the one above it. `users` and `trips` exist; `itineraries` is *planned* and comes with itinerary generation ([PRD-0003](docs/prd/0003-itinerary-generation.md)).
 
 ```mermaid
 erDiagram
@@ -165,7 +165,7 @@ flowchart LR
 | C1 | Own front-end, keyboard usable | `static/`, [ADR-0003](docs/adr/0003-vanilla-frontend-served-by-fastapi.md) |
 | C2 | FastAPI, validation, status codes, one error format, `/docs` | `app/`, API table above |
 | C3 | Register, log in, log out, hashed passwords | [PRD-0001](docs/prd/0001-accounts.md), [ADR-0004](docs/adr/0004-jwt-in-httponly-cookie.md) |
-| C4 | Three related tables, per-user ownership | Data model above, [PRD-0002](docs/prd/0002-trips.md) |
+| C4 | Three related tables, per-user ownership | Data model above (`itineraries` planned), [PRD-0002](docs/prd/0002-trips.md) |
 | C5 | Streaming AI feature with clean failures | [PRD-0003](docs/prd/0003-itinerary-generation.md), [design](docs/design/itinerary-streaming.md) |
 | C6 | Secrets only in environment variables | Settings above |
 | C7 | Public HTTPS URL, managed database | [Deploy runbook](docs/runbooks/deploy.md) |

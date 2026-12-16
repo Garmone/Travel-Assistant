@@ -35,7 +35,8 @@ Any traveller, the first time they open the app and every time they come back.
 ## Acceptance criteria
 
 - [ ] Registering with a new email logs the user in and shows their (empty) trips page.
-- [ ] Registering twice with the same email returns `409` and a readable message on the form.
+- [x] Registering twice with the same email returns `409`.
+- [ ] The register form shows a readable message for a taken email.
 - [x] A wrong password shows "Wrong email or password." and returns `401`.
 - [ ] After log out, opening `/trips.html` redirects to the login page.
 - [x] Closing the browser and coming back within 7 days still shows the user's trips without logging in again.

@@ -22,7 +22,7 @@ The app runs on 137.74.163.216 at **https://137-74-163-216.sslip.io** ([ADR-0009
 
 The root steps are in [`deploy/setup-server.sh`](../../deploy/setup-server.sh). It skips what's already done, so it's safe to run again.
 
-1. **Neon:** create a free project (region in the EU, e.g. Frankfurt). Copy the **direct** (not pooled) connection string. It looks like `postgresql://user:pass@host/db?sslmode=require`; `config.py` rewrites the scheme to `postgresql+psycopg://`.
+1. **Neon:** the project already exists (free plan, `eu-central-1`) with two branches: `production` for the deployed app and `dev` for local development. Copy the `production` branch's **direct** (not pooled) connection string. It looks like `postgresql://user:pass@host/db?sslmode=require`; `config.py` rewrites the scheme to `postgresql+psycopg://`.
 2. **Model:** nothing to create. There is no account or API key ([ADR-0010](../adr/0010-gemma-on-llama-server.md)).
 3. **Deploy key** (on a laptop with `gh` logged in): create a key pair for GitHub Actions and store the private half and the server's host key as repository secrets. Keep the `.pub` for the next step, then delete both files.
    ```bash
@@ -68,7 +68,7 @@ The root steps are in [`deploy/setup-server.sh`](../../deploy/setup-server.sh). 
 ## Roll back
 
 - **Code:** `git revert` the bad commit and push to `main`; the deploy job ships the revert. If that's too slow, on the server run `sudo -iu travel git -C /srv/travel-assistant checkout <good sha>` and `systemctl restart travel-assistant`. Then run `sudo -iu travel git -C /srv/travel-assistant switch main` once `main` is fixed, or the next deploy's `git pull` fails.
-- **Migration:** a rollback doesn't undo a migration. If the bad deploy changed the schema, run `uv run alembic downgrade -1` locally with `DATABASE_URL` set to the Neon string, then roll back the code. Only downgrade migrations that don't drop data.
+- **Migration:** a rollback doesn't undo a migration. If the bad deploy changed the schema, run `uv run alembic downgrade -1` locally with `DATABASE_URL` set to the `production` branch's direct string, then roll back the code. Only downgrade migrations that don't drop data.
 
 ## Before the defence
 
@@ -80,5 +80,6 @@ The root steps are in [`deploy/setup-server.sh`](../../deploy/setup-server.sh). 
 
 - Neon suspends idle compute, so the first query can fail on a stale connection: the engine uses `pool_pre_ping=True`.
 - The pooled Neon string (with `-pooler` in the host) runs PgBouncer in transaction mode, which conflicts with psycopg's prepared statements. Use the direct string.
+- `neon init` and `neon checkout` write the pooled string to `DATABASE_URL` in your local `.env`, and the direct one to `DATABASE_URL_UNPOOLED`. Copy the unpooled value into `DATABASE_URL` after running either.
 - `travel`'s shell must stay `/bin/bash`: the deploy key's forced command runs through it.
 - If Caddy can't get a certificate, check that ports 80 and 443 are open in both ufw and the OVH network firewall.
