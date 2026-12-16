@@ -12,3 +12,5 @@ __pycache__/
 # Course documents (kept locally, not in the repo)
 Final_Project_Brief.pdf
 Defence_Rubric_EN.pdf
+.neon
+.vscode/
