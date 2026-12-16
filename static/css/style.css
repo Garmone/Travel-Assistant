@@ -19,6 +19,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
 }
@@ -167,7 +171,9 @@ label {
   margin-bottom: 0.25rem;
 }
 
-input {
+input,
+select,
+textarea {
   width: 100%;
   padding: 0.6rem 0.75rem;
   border: 1px solid var(--line);
@@ -176,7 +182,7 @@ input {
   background: #fff;
 }
 
-input[aria-invalid="true"] {
+[aria-invalid="true"] {
   border-color: var(--danger);
 }
 
@@ -204,4 +210,119 @@ input[aria-invalid="true"] {
   border: 1px solid var(--danger);
   border-radius: var(--radius);
   background: #fdecea;
+}
+
+textarea {
+  resize: vertical;
+}
+
+.optional {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.button-danger {
+  background: transparent;
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.button-danger:hover {
+  background: #fdecea;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+/* Trips */
+.two-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
+  gap: 2rem;
+  align-items: start;
+}
+
+@media (max-width: 52rem) {
+  .two-columns,
+  .field-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.panel {
+  padding: 1.5rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.panel h1,
+.panel h2 {
+  margin-top: 0;
+}
+
+.trip-list {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.trip-card {
+  padding: 1rem 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.trip-card h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.1rem;
+}
+
+.trip-card p {
+  margin: 0;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem 1.5rem;
+  margin: 1.5rem 0 0;
+}
+
+.details dt {
+  font-weight: 600;
+}
+
+.details dd {
+  margin: 0;
+}
+
+.pre-wrap {
+  white-space: pre-wrap;
+}
+
+.status {
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius);
+  background: #e6f0ee;
+}
+
+.status:empty {
+  display: none;
+}
+
+.itinerary {
+  margin-top: 2rem;
 }

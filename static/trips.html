@@ -17,11 +17,85 @@
       </nav>
     </header>
 
-    <main id="main" class="page">
-      <h1>My trips</h1>
-      <section class="empty-state" aria-labelledby="empty-title">
-        <h2 id="empty-title">No trips yet</h2>
-        <p>Creating trips and generating itineraries is coming next.</p>
+    <main id="main" class="page two-columns">
+      <section aria-labelledby="trips-title">
+        <h1 id="trips-title">My trips</h1>
+        <ul id="trip-list" class="trip-list" hidden></ul>
+        <div id="empty-state" class="empty-state">
+          <h2>No trips yet</h2>
+          <p>Plan your first one with the form.</p>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="new-trip-title">
+        <h2 id="new-trip-title">Plan a new trip</h2>
+        <form id="trip-form" novalidate>
+          <p class="form-error" role="alert" tabindex="-1"></p>
+
+          <div class="field">
+            <label for="title">Trip name</label>
+            <input id="title" name="title" maxlength="100" required aria-describedby="title-error" />
+            <p id="title-error" class="field-error"></p>
+          </div>
+
+          <div class="field">
+            <label for="destination">Destination</label>
+            <input id="destination" name="destination" maxlength="100" required
+                   placeholder="City, country" aria-describedby="destination-error" />
+            <p id="destination-error" class="field-error"></p>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="start_date">Start date</label>
+              <input id="start_date" name="start_date" type="date" required
+                     aria-describedby="start_date-error" />
+              <p id="start_date-error" class="field-error"></p>
+            </div>
+            <div class="field">
+              <label for="end_date">End date</label>
+              <input id="end_date" name="end_date" type="date" required
+                     aria-describedby="end_date-hint end_date-error" />
+              <p id="end_date-hint" class="hint">Up to 14 days.</p>
+              <p id="end_date-error" class="field-error"></p>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="travellers">Travellers</label>
+              <input id="travellers" name="travellers" type="number" min="1" max="20" value="1"
+                     required aria-describedby="travellers-error" />
+              <p id="travellers-error" class="field-error"></p>
+            </div>
+            <div class="field">
+              <label for="budget">Budget</label>
+              <select id="budget" name="budget" aria-describedby="budget-error">
+                <option value="budget">Budget</option>
+                <option value="mid" selected>Mid-range</option>
+                <option value="luxury">Luxury</option>
+              </select>
+              <p id="budget-error" class="field-error"></p>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="interests">Interests <span class="optional">(optional)</span></label>
+            <input id="interests" name="interests" maxlength="300"
+                   placeholder="Food, museums, hiking…" aria-describedby="interests-error" />
+            <p id="interests-error" class="field-error"></p>
+          </div>
+
+          <div class="field">
+            <label for="notes">Notes <span class="optional">(optional)</span></label>
+            <textarea id="notes" name="notes" rows="3" maxlength="1000"
+                      placeholder="Anything the planner should know"
+                      aria-describedby="notes-error"></textarea>
+            <p id="notes-error" class="field-error"></p>
+          </div>
+
+          <button type="submit">Create trip</button>
+        </form>
       </section>
     </main>
   </body>

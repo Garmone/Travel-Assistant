@@ -1,6 +1,6 @@
 # PRD-0002: Trips
 
-- **Status:** Accepted
+- **Status:** Shipped
 - **Date:** 2026-12-09
 
 ## Problem
@@ -41,11 +41,11 @@ A logged-in traveller planning one or more trips.
 
 ## Acceptance criteria
 
-- [ ] A new user sees an empty list, creates a trip, and finds it after logging out and back in.
-- [ ] User B requesting user A's trip ID with `GET`, `PATCH` or `DELETE` gets `404` and A's trip is unchanged.
-- [ ] An end date before the start date, or a trip longer than 14 days, returns `422` with a message shown next to the field.
-- [ ] Deleting a trip also removes its itineraries.
-- [ ] The whole flow works with the keyboard alone.
+- [x] A new user sees an empty list, creates a trip, and finds it after logging out and back in.
+- [x] User B requesting user A's trip ID with `GET`, `PATCH` or `DELETE` gets `404` and A's trip is unchanged.
+- [x] An end date before the start date, or a trip longer than 14 days, returns `422` with a message shown next to the field.
+- [ ] Deleting a trip also removes its itineraries. (Cascade is in the schema; test it once itineraries exist.)
+- [x] The whole flow works with the keyboard alone.
 
 ## Open questions
 

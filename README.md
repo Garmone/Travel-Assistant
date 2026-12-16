@@ -121,7 +121,7 @@ Validation errors (`422`) add a `fields` list so the pages can show each message
 
 ```json
 { "error": { "code": "validation_error", "message": "Some fields are not valid.",
-             "fields": [{ "field": "password", "message": "String should have at least 8 characters" }] } }
+             "fields": [{ "field": "password", "message": "Use at least 8 characters." }] } }
 ```
 
 | Method | Route | Auth | Success | Notes |

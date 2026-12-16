@@ -10,11 +10,11 @@ Deadlines: **M2** Fri 11 Dec (login and one page at a public URL) · **Defence**
 ## Now
 
 - **M2 skeleton, due Fri 11 Dec.** Code done and tested locally: project setup, `users` table + first migration, register/login/logout/me ([PRD-0001](prd/0001-accounts.md)), shared error format, health route, landing, login, register and empty trips pages, auth tests.
-  Next step: click through the pages in a browser, then deploy to Render with Neon ([runbook](runbooks/deploy.md)) and run the verify steps. Blockers: Neon and Render accounts (no card).
+  Trips CRUD is also done ([PRD-0002](prd/0002-trips.md)), checked in a browser.
+  Next step: deploy to Render with Neon ([runbook](runbooks/deploy.md)) and run the verify steps. Blockers: Neon and Render accounts (no card).
 
 ## Next
 
-- Trips CRUD, API and pages ([PRD-0002](prd/0002-trips.md)).
 - Itinerary generation with SSE streaming, fake model first, then Groq ([PRD-0003](prd/0003-itinerary-generation.md)).
 - Grow the tests with each feature until PRD-0004's list is covered (trips, ownership, streaming, model failure); CI already runs them on every push ([PRD-0004](prd/0004-tests-and-ci.md)).
 - Latency script: 20 timed model calls, median and p95, plus cost per request at Groq paid prices (report section).

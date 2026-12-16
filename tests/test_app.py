@@ -6,7 +6,7 @@ def test_health(client):
 
 
 def test_pages_are_served(client):
-    for path in ("/", "/login.html", "/register.html", "/trips.html"):
+    for path in ("/", "/login.html", "/register.html", "/trips.html", "/trip.html"):
         response = client.get(path)
         assert response.status_code == 200, path
         assert "text/html" in response.headers["content-type"]
