@@ -82,6 +82,7 @@ Every push to `main` deploys once the tests pass ([ADR-0009](../adr/0009-own-ser
 - Neon suspends idle compute, so the first query can fail on a stale connection: the engine uses `pool_pre_ping=True`.
 - The pooled Neon string (with `-pooler` in the host) runs PgBouncer in transaction mode, which conflicts with psycopg's prepared statements. Use the direct string.
 - `neon init` and `neon checkout` write the pooled string to `DATABASE_URL` in your local `.env`, and the direct one to `DATABASE_URL_UNPOOLED`. Copy the unpooled value into `DATABASE_URL` after running either.
+- Don't `source /etc/travel-assistant.env` in bash to run something as the app: the Neon string has an unquoted `&`, so bash drops `DATABASE_URL` and the app quietly falls back to SQLite, creating an empty `dev.db` in the clone. systemd's `EnvironmentFile` reads it correctly. For a one-off query, parse the file in Python and set `os.environ` before importing `app`.
 - `travel`'s shell must stay `/bin/bash`: the deploy key's forced command runs through it.
 - `/etc/ssh/sshd_config.d/00-hardening.conf` has an `AllowUsers` line. It must list `travel`, or the CI deploy gets `Permission denied (publickey)`; sshd's log says `not listed in AllowUsers`. After editing it, run `sudo sshd -t && sudo systemctl reload ssh`. `setup-server.sh` warns when `travel` is missing.
 - Keep `deploy_ed25519.pub` until step 4 has run. GitHub doesn't give the private half back, so a lost `.pub` means a new key pair and setting `DEPLOY_SSH_KEY` again.
