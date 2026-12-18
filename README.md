@@ -6,7 +6,7 @@ A web app that plans trips. You describe a trip (where, when, budget, what you l
 
 Final project for Web Systems (34621), Universidad San Jorge, 2026–2027.
 
-- **Live:** https://137-74-163-216.sslip.io (not up yet: the server setup is pending, see the [roadmap](docs/roadmap.md))
+- **Live:** https://137-74-163-216.sslip.io
 - **Team:** Nicolás Garcia, Ricardo Buxton, Sami Ait Aissi
 
 ## Run it locally

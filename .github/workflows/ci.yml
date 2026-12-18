@@ -37,7 +37,7 @@ jobs:
 
   deploy:
     needs: test
-    # Every push to main that passes the tests goes live (ADR-0012).
+    # Every push to main that passes the tests goes live (ADR-0009).
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10

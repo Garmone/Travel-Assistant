@@ -9,7 +9,7 @@ Deadlines: **M2** Fri 11 Dec (login and one page at a public URL) · **Defence**
 
 ## Now
 
-- **Itinerary generation, fake model first** ([PRD-0003](prd/0003-itinerary-generation.md)). The app is live at https://137-74-163-216.sslip.io with accounts and trips, and every push to `main` that passes the tests deploys ([ADR-0012](adr/0012-deploy-on-every-push.md)). Nothing calls a model yet.
+- **Itinerary generation, fake model first** ([PRD-0003](prd/0003-itinerary-generation.md)). The app is live at https://137-74-163-216.sslip.io with accounts and trips, and every push to `main` that passes the tests deploys ([ADR-0009](adr/0009-own-server-behind-caddy.md)). Nothing calls a model yet.
   Next step: plan `app/llm/` (interface, fake model, prompts), `routers/itineraries.py` with SSE, and the page, then build it with the fake model. Not yet done from the runbook's verify list: steps 3–5 (the brief's test with new accounts, the ownership check, Argon2 hashes in Neon).
 
 ## Next

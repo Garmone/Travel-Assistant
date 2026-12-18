@@ -41,7 +41,7 @@ The root steps are in [`deploy/setup-server.sh`](../../deploy/setup-server.sh). 
 
 ## Routine deploy
 
-Every push to `main` deploys once the tests pass ([ADR-0012](../adr/0012-deploy-on-every-push.md)). Work that isn't ready stays on a branch.
+Every push to `main` deploys once the tests pass ([ADR-0009](../adr/0009-own-server-behind-caddy.md)). Work that isn't ready stays on a branch.
 
 1. Push to `main`.
 2. In GitHub *Actions*, the `test` job runs first, then `deploy`, which runs `deploy/deploy.sh` on the server: `git pull`, `uv sync`, restart. Migrations run before the app starts. The deploy waits for `/api/health`.

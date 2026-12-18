@@ -1,11 +1,11 @@
 # ADR-0010: Gemma 4 E4B on our server, a fake model for tests
 
-- **Status:** Accepted, not implemented yet. Supersedes [ADR-0005](0005-groq-with-fake-model.md)
+- **Status:** Accepted, not implemented yet
 - **Date:** 2026-12-16
 
 ## Context
 
-[ADR-0005](0005-groq-with-fake-model.md) chose Groq because Render's free plan couldn't run a model. Since [ADR-0009](0009-own-server-behind-caddy.md) the app runs on our own server, and the server has enough room for a small model. A model on the server needs no account or API key, has no free-plan rate limit to hit during the demo, and sends no trip data to a third party. A Groq key was never created.
+The first plan was Groq's hosted API, because Render's free plan couldn't run a model. Since [ADR-0009](0009-own-server-behind-caddy.md) the app runs on our own server, and the server has enough room for a small model. A model on the server needs no account or API key, has no free-plan rate limit to hit during the demo, and sends no trip data to a third party. A Groq key was never created.
 
 The server has no GPU: 7.6 GB of RAM, and the model gets 4 CPU threads. We measured four small models on it with llama.cpp's `llama-server` (release b13378, 4-bit GGUF files, `-t 4 -c 4096`, thinking turned off, at most 1500 output tokens), using the same prompt the app will use: a day-by-day plan in plain text with morning, afternoon, evening and a tip.
 
@@ -38,13 +38,15 @@ Run **Gemma 4 E4B (Q4_0)** on the server with `llama-server` from llama.cpp rele
 
 - `llama-server` runs as its own systemd service, listening only on `127.0.0.1:8081`, with the benchmarked flags: `-t 4 -c 4096 --jinja`.
 - Add a 2 GB swap file. The model uses about 5.6 GB of the 7.6 GB, so uvicorn, Caddy and the OS have little left without it.
-- Keep ADR-0005's `app/llm` interface and fake model. `LlamaClient` in `app/llm/llama.py` replaces `GroqClient`. It calls llama-server's OpenAI-compatible `POST /v1/chat/completions` with `stream: true` and thinking turned off, using `httpx`, which `fastapi[standard]` already installs, so the `groq` SDK is never added.
+- Routers use the model only through a small interface in `app/llm/base.py`: an async generator that yields text chunks and, at the end, the token usage. `LLM_PROVIDER` picks the implementation at startup.
+- `FakeClient` in `app/llm/fake.py` yields a canned itinerary word by word with a short delay, and a variant raises an error for failure tests. Tests, CI and offline development use it.
+- `LlamaClient` in `app/llm/llama.py` calls llama-server's OpenAI-compatible `POST /v1/chat/completions` with `stream: true` and thinking turned off, using `httpx`, which `fastapi[standard]` already installs, so the `groq` SDK is never added.
 - Settings: `LLM_PROVIDER=fake|llama` and `LLM_URL` (default `http://127.0.0.1:8081`). There is no API key.
 - The database stays on Neon ([ADR-0009](0009-own-server-behind-caddy.md)).
 
 ## Alternatives considered
 
-- **Groq (ADR-0005):** a 70B model, much faster and better, but it needs an account and a key, has free-plan rate limits that could hit during the demo, and sends trip data to a third party.
+- **Groq:** a 70B model, much faster and better, but it needs an account and a key, has free-plan rate limits that could hit during the demo, and sends trip data to a third party.
 - **Ollama:** easier to install, but it wraps the same llama.cpp engine and adds a daemon and its own model store. `llama-server` is one binary and serves the same OpenAI-compatible API.
 - **Gemma 4 E2B:** about 1.7 times faster and 1.7 GB smaller, but it got day counts wrong and moved places between cities.
 - **Qwen3.5 4B, SmolLM3 3B, Granite 4.1 3B:** slower than Gemma 4 E2B, and either invented places (Qwen, Granite) or ignored the format (SmolLM3).
@@ -52,6 +54,7 @@ Run **Gemma 4 E4B (Q4_0)** on the server with `llama-server` from llama.cpp rele
 ## Consequences
 
 - No API key, no rate limit and no per-token cost. Trip data stays on our server.
+- Tests are fast, free and deterministic, and CI needs no secrets. The fake model shows neither real latency nor quality, so the latency figures must come from llama-server.
 - An itinerary takes about 25–45 s to finish. The first words appear in 1–3 s, so streaming matters even more than it did with Groq.
 - Users share the CPU. Two generations at once each run at roughly half speed, so the app limits how many run at the same time and answers `429` "busy" when the limit is reached ([streaming design](../design/itinerary-streaming.md)).
 - A 4B model invents or misplaces places, mostly in smaller cities. The page shows a note to check places before going, and the system prompt gets a rule to name only places it is sure of (to be tested).
