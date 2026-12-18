@@ -82,4 +82,7 @@ The root steps are in [`deploy/setup-server.sh`](../../deploy/setup-server.sh). 
 - The pooled Neon string (with `-pooler` in the host) runs PgBouncer in transaction mode, which conflicts with psycopg's prepared statements. Use the direct string.
 - `neon init` and `neon checkout` write the pooled string to `DATABASE_URL` in your local `.env`, and the direct one to `DATABASE_URL_UNPOOLED`. Copy the unpooled value into `DATABASE_URL` after running either.
 - `travel`'s shell must stay `/bin/bash`: the deploy key's forced command runs through it.
+- `/etc/ssh/sshd_config.d/00-hardening.conf` has an `AllowUsers` line. It must list `travel`, or the CI deploy gets `Permission denied (publickey)`; sshd's log says `not listed in AllowUsers`. After editing it, run `sudo sshd -t && sudo systemctl reload ssh`. `setup-server.sh` warns when `travel` is missing.
+- Keep `deploy_ed25519.pub` until step 4 has run. GitHub doesn't give the private half back, so a lost `.pub` means a new key pair and setting `DEPLOY_SSH_KEY` again.
+- If `setup-server.sh` finds `/etc/travel-assistant.env`, it leaves it as it is and doesn't ask for the Neon string. To enter it again, delete the file and rerun the script; this also makes a new `JWT_SECRET`, which logs everyone out.
 - If Caddy can't get a certificate, check that ports 80 and 443 are open in both ufw and the OVH network firewall.

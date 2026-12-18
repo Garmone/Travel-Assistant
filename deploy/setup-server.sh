@@ -79,6 +79,10 @@ touch /home/travel/.ssh/authorized_keys
 grep -qxF "$key_line" /home/travel/.ssh/authorized_keys || echo "$key_line" >> /home/travel/.ssh/authorized_keys
 chown travel:travel /home/travel/.ssh/authorized_keys
 chmod 600 /home/travel/.ssh/authorized_keys
+# sshd -T prints one "allowusers <name>" line per allowed user, and none when anyone may log in.
+if sshd -T | grep -q '^allowusers ' && ! sshd -T | grep -qx 'allowusers travel'; then
+  echo "WARNING: AllowUsers in /etc/ssh doesn't list travel, so CI can't deploy. Add travel to it." >&2
+fi
 
 echo "== Caddy"
 install_reviewed "$APP/deploy/Caddyfile" /etc/caddy/travel-assistant.caddy
