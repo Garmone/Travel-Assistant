@@ -14,9 +14,8 @@ class Settings(BaseSettings):
     jwt_secret: str = Field(min_length=32)
     jwt_expire_minutes: int = 10080
     cookie_secure: bool = False
-    llm_provider: Literal["fake", "groq"] = "fake"
-    groq_api_key: str | None = None
-    groq_model: str = "llama-3.3-70b-versatile"
+    llm_provider: Literal["fake", "llama"] = "fake"
+    llm_url: str = "http://127.0.0.1:8081"
 
     @field_validator("database_url")
     @classmethod

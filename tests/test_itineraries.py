@@ -4,8 +4,8 @@ from datetime import date
 import pytest
 from sqlalchemy import select
 
-from app.llm import UnavailableClient, get_llm_client
-from app.llm.base import LLMFailed, Prompt
+from app.llm import get_llm_client
+from app.llm.base import LLMFailed, LLMUnavailable, Prompt
 from app.llm.fake import FailingFakeClient
 from app.llm.prompts import build_prompt
 from app.llm.slots import generation_slots
@@ -33,6 +33,11 @@ def use_llm(client_instance):
 class RefusingClient:
     async def open_stream(self, prompt: Prompt):
         raise LLMFailed("llama-server answered 500")
+
+
+class UnavailableClient:
+    async def open_stream(self, prompt: Prompt):
+        raise LLMUnavailable("llama-server is still loading the model")
 
 
 @pytest.fixture

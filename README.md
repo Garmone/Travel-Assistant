@@ -22,7 +22,7 @@ uv run uvicorn app.main:app --reload
 
 Open http://localhost:8000 for the app and http://localhost:8000/docs for the API documentation.
 
-With `LLM_PROVIDER=fake` the app needs no model server: it streams a canned itinerary for the trip's dates. Any other value answers `503` "not available" until the llama-server client is built.
+With `LLM_PROVIDER=fake` the app needs no model server: it streams a canned itinerary for the trip's dates. With `LLM_PROVIDER=llama` it calls llama-server at `LLM_URL`, and answers `503` "not available" while llama-server isn't running.
 
 ### Settings
 
@@ -37,7 +37,7 @@ All settings come from environment variables (a `.env` file locally, `/etc/trave
 | `LLM_PROVIDER` | `fake` or `llama` | Which model client to use |
 | `LLM_URL` | `http://127.0.0.1:8081` | llama-server's address, when `LLM_PROVIDER=llama` |
 
-`LLM_PROVIDER=llama` and `LLM_URL` come with the model on the server ([ADR-0010](docs/adr/0010-gemma-on-llama-server.md)), which isn't built yet. Until then `app/config.py` accepts only `fake` (and the old `groq`), so keep `LLM_PROVIDER=fake`.
+The deployed app uses `LLM_PROVIDER=llama`, with Gemma 4 E4B on the same server ([ADR-0010](docs/adr/0010-gemma-on-llama-server.md)).
 
 ## Design
 
