@@ -10,7 +10,6 @@ Deadlines: **M2** Fri 11 Dec (login and one page at a public URL) · **Defence**
 ## Now
 
 - **Model on the server** ([ADR-0010](adr/0010-gemma-on-llama-server.md), [ADR-0012](adr/0012-two-llama-server-slots.md)). Running on the server since 2026-12-18: `LLM_PROVIDER=llama`, CI deployed, `setup-server.sh` re-run (journal shows `n_ctx_slot = 4096`, memory in ADR-0012), and an itinerary generated on the live URL.
-  Next step: `.env.example` still lists `GROQ_API_KEY`/`GROQ_MODEL`: replace them with `LLM_URL=http://127.0.0.1:8081`.
   Still open: check the trip page's streaming in a browser on the live URL (Caddy buffering), and the runbook's verify steps 3–5 (the brief's test with new accounts, the ownership check, Argon2 hashes in Neon).
 
 ## Next
