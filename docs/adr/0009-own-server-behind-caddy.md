@@ -1,6 +1,6 @@
 # ADR-0009: Host on our own server behind Caddy
 
-- **Status:** Accepted
+- **Status:** Accepted. Deploy trigger superseded by [ADR-0011](0011-manual-deploys.md)
 - **Date:** 2026-12-16
 
 ## Context
