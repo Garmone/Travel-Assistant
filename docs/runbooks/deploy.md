@@ -36,15 +36,15 @@ The root steps are in [`deploy/setup-server.sh`](../../deploy/setup-server.sh). 
    ssh -t ngarmo@137.74.163.216 "sudo bash setup-server.sh '$(cat deploy_ed25519.pub)'"
    ```
    It creates the `travel` user, clones the repo into `/srv/travel-assistant` and installs uv and the dependencies. It then writes `/etc/travel-assistant.env` (with a fresh `JWT_SECRET`), installs and starts the systemd unit, and adds the sudoers rule and the deploy key. Finally it copies `deploy/Caddyfile` to `/etc/caddy/travel-assistant.caddy` and imports it, restarts Caddy, opens 443 in ufw if ufw is active, and checks `/api/health`.
-5. Deploy once by hand (see *Routine deploy*) to check the key works.
+5. Push to `main` (or re-run the latest CI run) to check the key works.
 6. If `https://137-74-163-216.sslip.io` doesn't answer, check that 443 is open in the OVH network firewall, then read Caddy's log.
 
 ## Routine deploy
 
-Pushing to `main` doesn't deploy ([ADR-0011](../adr/0011-manual-deploys.md)).
+Every push to `main` deploys once the tests pass ([ADR-0012](../adr/0012-deploy-on-every-push.md)). Work that isn't ready stays on a branch.
 
-1. Start it from `main`: `gh workflow run deploy.yml`, then `gh run watch`. Or *Actions → Deploy → Run workflow*.
-2. The tests run, then the `deploy` job runs `deploy/deploy.sh` on the server: `git pull`, `uv sync`, restart. Migrations run before the app starts. The deploy waits for `/api/health`.
+1. Push to `main`.
+2. In GitHub *Actions*, the `test` job runs first, then `deploy`, which runs `deploy/deploy.sh` on the server: `git pull`, `uv sync`, restart. Migrations run before the app starts. The deploy waits for `/api/health`.
 3. A red `deploy` job means the app didn't come back up. Read the logs (below).
 
 **By hand**, for example when Actions is down: `ssh -t ngarmo@137.74.163.216 'sudo -iu travel bash /srv/travel-assistant/deploy/deploy.sh'`.
@@ -66,12 +66,12 @@ Pushing to `main` doesn't deploy ([ADR-0011](../adr/0011-manual-deploys.md)).
 
 ## Roll back
 
-- **Code:** `git revert` the bad commit and push to `main`, then run Deploy. If that's too slow, on the server run `sudo -iu travel git -C /srv/travel-assistant checkout <good sha>` and `systemctl restart travel-assistant`. Then run `sudo -iu travel git -C /srv/travel-assistant switch main` once `main` is fixed, or the next deploy's `git pull` fails.
+- **Code:** `git revert` the bad commit and push to `main`; the deploy job ships the revert. If that's too slow, on the server run `sudo -iu travel git -C /srv/travel-assistant checkout <good sha>` and `systemctl restart travel-assistant`. Then run `sudo -iu travel git -C /srv/travel-assistant switch main` once `main` is fixed, or the next deploy's `git pull` fails.
 - **Migration:** a rollback doesn't undo a migration. If the bad deploy changed the schema, run `uv run alembic downgrade -1` locally with `DATABASE_URL` set to the `production` branch's direct string, then roll back the code. Only downgrade migrations that don't drop data.
 
 ## Before the defence
 
-- Run Deploy so the demo has the latest `main`, then open the URL and log in once to check it's up. There's no cold start, but the server could have rebooted or Neon's compute could be suspended.
+- Open the URL and log in once to check it's up. There's no cold start, but the server could have rebooted or Neon's compute could be suspended.
 - Have a test account ready with one trip and one saved itinerary, in case the model is slow or busy during the demo.
 - Once the model is on the server: `systemctl status llama-server` is active, and generate one itinerary before presenting.
 

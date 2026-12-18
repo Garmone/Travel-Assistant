@@ -14,7 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Trips: create, list, view, edit and delete your own trips, with dates checked (end after start, at most 14 days) and other users' trips answered with 404.
 - Validation errors now carry readable, per-field messages.
 - GitHub Actions CI: ruff lint, format check and pytest on every push and pull request.
-- Deployment setup for our own server at https://137-74-163-216.sslip.io: Caddy for HTTPS, uvicorn under systemd, Neon Postgres, a setup script, and a Deploy workflow that tests and deploys `main` only when started by hand ([ADR-0009](docs/adr/0009-own-server-behind-caddy.md), [ADR-0011](docs/adr/0011-manual-deploys.md)). The server is set up and the first deploy went through.
+- Deployment setup for our own server at https://137-74-163-216.sslip.io: Caddy for HTTPS, uvicorn under systemd, Neon Postgres, a setup script, and and a deploy job in CI after the tests pass on `main` ([ADR-0009](docs/adr/0009-own-server-behind-caddy.md), [ADR-0012](docs/adr/0012-deploy-on-every-push.md)). The server is set up and the first deploy went through.
 - `setup-server.sh` warns when sshd's `AllowUsers` doesn't list `travel`, which blocks CI deploys.
-- Project docs: README with the design (users, pages, tables, API routes, where the model is called), CLAUDE.md, PRDs 0001–0004, ADRs 0001–0011, streaming design note, deploy runbook and roadmap.
+- Project docs: README with the design (users, pages, tables, API routes, where the model is called), CLAUDE.md, PRDs 0001–0004, ADRs 0001–0012, streaming design note, deploy runbook and roadmap.
 

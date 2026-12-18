@@ -1,11 +1,11 @@
 # ADR-0011: Deploy by hand, not on every push
 
-- **Status:** Accepted. Supersedes the deploy trigger in [ADR-0009](0009-own-server-behind-caddy.md)
+- **Status:** Accepted. Supersedes the deploy trigger in [ADR-0009](0009-own-server-behind-caddy.md). Deploy trigger superseded by [ADR-0012](0012-deploy-on-every-push.md); the server owner's access stays accepted
 - **Date:** 2026-12-18
 
 ## Context
 
-[ADR-0009](0009-own-server-behind-caddy.md) had GitHub Actions deploy every push to `main` once the tests pass. Not every group member has access to the server, and we don't plan to give it to them. With deploys on push, any push to `main`, including one by mistake, changes the live app. We want a deploy to happen only when someone means it.
+[ADR-0009](0009-own-server-behind-caddy.md) had GitHub Actions deploy every push to `main` once the tests pass. Not every group member has access to the server, and we don't plan to give it to them (seems harsh but the server is not ours, and if something brokes I (Nicolás) am held responsible for it). With deploys on push, any push to `main`, including one by mistake, changes the live app. We want a deploy to happen only when someone means it.
 
 The server belongs to someone outside the group, not to a group member as ADR-0009 says. Its owner has root, so they can read `/etc/travel-assistant.env` (the Neon string and `JWT_SECRET`), the code and the data the app handles. Nothing on the server can prevent that.
 

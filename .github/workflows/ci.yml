@@ -3,16 +3,14 @@ name: CI
 on:
   push:
   pull_request:
-  # The Deploy workflow runs these tests before it deploys.
-  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  # github.workflow is "Deploy" when called from there, so a push never cancels a deploy's tests.
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.ref }}
+  # On main a newer push waits instead, so a deploy is never cut off halfway.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   test:
@@ -37,3 +35,26 @@ jobs:
       - name: Test
         run: uv run pytest
 
+  deploy:
+    needs: test
+    # Every push to main that passes the tests goes live (ADR-0012).
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    steps:
+      - name: Set up the SSH key
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/deploy_key ~/.ssh/known_hosts
+
+      # The key is restricted on the server to running deploy/deploy.sh.
+      - name: Deploy
+        run: ssh -i ~/.ssh/deploy_key -o BatchMode=yes travel@137.74.163.216
