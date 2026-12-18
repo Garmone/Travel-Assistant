@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from app.errors import register_error_handlers
-from app.routers import auth, trips
+from app.routers import auth, itineraries, trips
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
@@ -18,6 +18,7 @@ def create_app() -> FastAPI:
     register_error_handlers(app)
     app.include_router(auth.router)
     app.include_router(trips.router)
+    app.include_router(itineraries.router)
 
     @app.get("/api/health", tags=["health"])
     def health() -> dict[str, str]:

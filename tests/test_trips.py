@@ -1,32 +1,6 @@
 import pytest
 
-from tests.conftest import register
-
-TRIP = {
-    "title": "Lisbon long weekend",
-    "destination": "Lisbon, Portugal",
-    "start_date": "2027-03-12",
-    "end_date": "2027-03-15",
-}
-
-
-@pytest.fixture
-def ana(client):
-    register(client, email="ana@example.com")
-    return client
-
-
-@pytest.fixture
-def ben(make_client):
-    other = make_client()
-    register(other, email="ben@example.com")
-    return other
-
-
-def create_trip(client, **changes):
-    response = client.post("/api/trips", json=TRIP | changes)
-    assert response.status_code == 201, response.json()
-    return response.json()
+from tests.conftest import TRIP, create_trip
 
 
 def field_errors(response) -> dict[str, str]:

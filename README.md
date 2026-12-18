@@ -22,7 +22,7 @@ uv run uvicorn app.main:app --reload
 
 Open http://localhost:8000 for the app and http://localhost:8000/docs for the API documentation.
 
-With `LLM_PROVIDER=fake` the app needs no model server; once itinerary generation is built, it streams a canned itinerary.
+With `LLM_PROVIDER=fake` the app needs no model server: it streams a canned itinerary for the trip's dates. Any other value answers `503` "not available" until the llama-server client is built.
 
 ### Settings
 
@@ -62,11 +62,11 @@ Plain HTML, CSS and JavaScript served by FastAPI from `static/`. Every page work
 | `/register.html` | Registration form |
 | `/login.html` | Login form |
 | `/trips.html` | The user's trips, and a form to create one |
-| `/trip.html?id=N` | One trip: its details (editable) and a delete button. *Planned* ([PRD-0003](docs/prd/0003-itinerary-generation.md)): the *Generate itinerary* button, the streaming output and the list of saved versions |
+| `/trip.html?id=N` | One trip: its details (editable), a delete button, the *Generate itinerary* button with optional instructions, the streaming output and the list of saved versions ([PRD-0003](docs/prd/0003-itinerary-generation.md)) |
 
 ### Data model
 
-Three tables, each owned through the one above it. `users` and `trips` exist; `itineraries` is *planned* and comes with itinerary generation ([PRD-0003](docs/prd/0003-itinerary-generation.md)).
+Three tables, each owned through the one above it.
 
 ```mermaid
 erDiagram
@@ -136,9 +136,9 @@ Validation errors (`422`) add a `fields` list so the pages can show each message
 | `GET` | `/api/trips/{trip_id}` | ✓ | `200` | |
 | `PATCH` | `/api/trips/{trip_id}` | ✓ | `200` | |
 | `DELETE` | `/api/trips/{trip_id}` | ✓ | `204` | Also deletes its itineraries |
-| `GET` | `/api/trips/{trip_id}/itineraries` | ✓ | `200` | Newest first. *Planned* ([PRD-0003](docs/prd/0003-itinerary-generation.md)) |
-| `POST` | `/api/trips/{trip_id}/itineraries` | ✓ | `200` SSE | **Calls the model.** Streams the itinerary, saves it when done. *Planned* |
-| `DELETE` | `/api/trips/{trip_id}/itineraries/{itinerary_id}` | ✓ | `204` | *Planned* |
+| `GET` | `/api/trips/{trip_id}/itineraries` | ✓ | `200` | Newest first |
+| `POST` | `/api/trips/{trip_id}/itineraries` | ✓ | `200` SSE | **Calls the model.** Streams the itinerary, saves it when done |
+| `DELETE` | `/api/trips/{trip_id}/itineraries/{itinerary_id}` | ✓ | `204` | |
 | `GET` | `/api/health` | – | `200` | Checked by the deploy script |
 
 Status codes used: `200`, `201`, `204`, `401` (not logged in), `404` (missing or not yours), `409` (conflict), `422` (invalid input), `429` (model busy: both generation slots in use), `502`/`503` (model failed or unavailable).
@@ -165,7 +165,7 @@ flowchart LR
 | C1 | Own front-end, keyboard usable | `static/`, [ADR-0003](docs/adr/0003-vanilla-frontend-served-by-fastapi.md) |
 | C2 | FastAPI, validation, status codes, one error format, `/docs` | `app/`, API table above |
 | C3 | Register, log in, log out, hashed passwords | [PRD-0001](docs/prd/0001-accounts.md), [ADR-0004](docs/adr/0004-jwt-in-httponly-cookie.md) |
-| C4 | Three related tables, per-user ownership | Data model above (`itineraries` planned), [PRD-0002](docs/prd/0002-trips.md) |
+| C4 | Three related tables, per-user ownership | Data model above, [PRD-0002](docs/prd/0002-trips.md) |
 | C5 | Streaming AI feature with clean failures | [PRD-0003](docs/prd/0003-itinerary-generation.md), [design](docs/design/itinerary-streaming.md) |
 | C6 | Secrets only in environment variables | Settings above |
 | C7 | Public HTTPS URL, managed database | [Deploy runbook](docs/runbooks/deploy.md) |

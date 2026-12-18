@@ -40,11 +40,11 @@ A logged-in traveller looking at one of their trips.
 
 ## Acceptance criteria
 
-- [ ] With `LLM_PROVIDER=fake`, generating an itinerary streams text and saves one row.
+- [x] With `LLM_PROVIDER=fake`, generating an itinerary streams text and saves one row.
 - [ ] On the deployed app with Gemma 4 E4B, the first words appear within a few seconds and the text grows visibly.
 - [ ] Stopping llama-server shows the failure message, saves nothing, and the page still works.
 - [ ] Starting a third generation while two are running shows the "busy" message.
-- [ ] User B cannot generate or list itineraries for user A's trip (`404`).
+- [x] User B cannot generate or list itineraries for user A's trip (`404`).
 - [ ] After logging out and back in, all saved versions are listed, newest first.
 
 ## Open questions

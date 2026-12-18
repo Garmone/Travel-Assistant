@@ -117,7 +117,31 @@
 
         <section class="panel itinerary" aria-labelledby="itinerary-title">
           <h2 id="itinerary-title">Itinerary</h2>
-          <p class="muted">Generating day-by-day itineraries is coming next.</p>
+          <form id="generate-form" novalidate>
+            <p class="form-error" role="alert" tabindex="-1"></p>
+            <div class="field">
+              <label for="instructions">Extra instructions <span class="optional">(optional)</span></label>
+              <textarea id="instructions" name="instructions" rows="2" maxlength="500"
+                        placeholder="More museums, no early mornings…"
+                        aria-describedby="instructions-error"></textarea>
+              <p id="instructions-error" class="field-error"></p>
+            </div>
+            <div class="actions">
+              <button type="submit">Generate itinerary</button>
+            </div>
+          </form>
+
+          <p id="generate-status" class="status" role="status" aria-live="polite"></p>
+          <div id="itinerary-output" class="itinerary-output pre-wrap" aria-live="polite"
+               tabindex="-1" hidden></div>
+          <p class="hint">
+            Itineraries are written by an AI model and can name places that don't exist or are
+            somewhere else. Check them before you go.
+          </p>
+
+          <h3>Saved versions</h3>
+          <p id="no-versions" class="muted">No itineraries yet.</p>
+          <ul id="versions" class="version-list"></ul>
         </section>
       </div>
 

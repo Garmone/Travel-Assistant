@@ -25,7 +25,7 @@ uv run uvicorn app.main:app --reload      # run at http://localhost:8000
 - SQLAlchemy 2.0 ORM + Alembic; SQLite locally, Neon Postgres (psycopg 3) deployed ([ADR-0002](docs/adr/0002-stack.md))
 - Plain HTML/CSS/JS in `static/`, served by FastAPI ([ADR-0003](docs/adr/0003-vanilla-frontend-served-by-fastapi.md))
 - Argon2 password hashing (pwdlib), PyJWT in an `HttpOnly` cookie ([ADR-0004](docs/adr/0004-jwt-in-httponly-cookie.md))
-- Gemma 4 E4B on llama.cpp's `llama-server` on our server in production, fake streaming model for tests and offline dev ([ADR-0010](docs/adr/0010-gemma-on-llama-server.md)). Not built yet: see `docs/roadmap.md`
+- Gemma 4 E4B on llama.cpp's `llama-server` on our server in production, fake streaming model for tests and offline dev ([ADR-0010](docs/adr/0010-gemma-on-llama-server.md)). The fake model works; the llama-server client isn't built yet: see `docs/roadmap.md`
 - SSE streaming, itinerary saved only on completion ([ADR-0006](docs/adr/0006-sse-streaming-save-on-completion.md))
 - Hosted on our own server behind Caddy, deployed by GitHub Actions over SSH ([ADR-0009](docs/adr/0009-own-server-behind-caddy.md)); pytest + GitHub Actions for CI ([PRD-0004](docs/prd/0004-tests-and-ci.md))
 
@@ -40,8 +40,8 @@ app/
   schemas.py       # Pydantic request/response models
   security.py      # hashing, JWT, get_current_user dependency
   errors.py        # error format and exception handlers
-  routers/         # auth.py, trips.py; itineraries.py not built yet
-  llm/             # not built yet: base.py (interface), llama.py, fake.py, prompts.py
+  routers/         # auth.py, trips.py, itineraries.py
+  llm/             # base.py (interface), fake.py, prompts.py, slots.py; llama.py not built yet
 static/            # *.html, css/, js/
 alembic/           # migrations
 tests/             # pytest, uses SQLite and the fake model

@@ -13,7 +13,9 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy.orm import Session, sessionmaker  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
-from app.db import Base, get_db, make_engine  # noqa: E402
+from app.db import Base, get_db, get_session_factory, make_engine  # noqa: E402
+from app.llm import get_llm_client  # noqa: E402
+from app.llm.fake import FakeClient  # noqa: E402
 from app.main import app  # noqa: E402
 
 PASSWORD = "correct-horse-battery"
@@ -35,6 +37,8 @@ def client(session_factory: sessionmaker[Session]) -> Iterator[TestClient]:
             yield db
 
     app.dependency_overrides[get_db] = get_test_db
+    app.dependency_overrides[get_session_factory] = lambda: session_factory
+    app.dependency_overrides[get_llm_client] = lambda: FakeClient(delay=0)
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
@@ -57,3 +61,30 @@ def make_client(client: TestClient) -> Iterator:
 
 def register(client: TestClient, email: str = "ana@example.com", password: str = PASSWORD):
     return client.post("/api/auth/register", json={"email": email, "password": password})
+
+
+TRIP = {
+    "title": "Lisbon long weekend",
+    "destination": "Lisbon, Portugal",
+    "start_date": "2027-03-12",
+    "end_date": "2027-03-15",
+}
+
+
+@pytest.fixture
+def ana(client):
+    register(client, email="ana@example.com")
+    return client
+
+
+@pytest.fixture
+def ben(make_client):
+    other = make_client()
+    register(other, email="ben@example.com")
+    return other
+
+
+def create_trip(client, **changes):
+    response = client.post("/api/trips", json=TRIP | changes)
+    assert response.status_code == 201, response.json()
+    return response.json()

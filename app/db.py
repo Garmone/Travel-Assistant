@@ -46,3 +46,9 @@ def get_db() -> Iterator[Session]:
 
 
 DbSession = Annotated[Session, Depends(get_db)]
+
+
+def get_session_factory() -> sessionmaker[Session]:
+    """For code that opens its own session after the request's one is closed, such as the
+    end of a streamed response. Tests override it to use their database."""
+    return SessionLocal

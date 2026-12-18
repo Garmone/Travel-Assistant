@@ -17,7 +17,7 @@ sequenceDiagram
     alt not found / not yours
         A-->>B: 404 JSON error
     end
-    A->>L: open_stream(messages)
+    A->>L: open_stream(prompt)
     alt busy / unreachable / error
         A-->>B: 429 / 503 / 502 JSON error
     end
@@ -36,21 +36,22 @@ sequenceDiagram
 
 ## Components
 
-- **`app/llm/base.py`:** `LLMClient` protocol with `async def open_stream(messages) -> ChatStream`. `open_stream` makes the request and raises before returning if the provider refuses it. `ChatStream` is an async iterator of text chunks; after iteration it exposes `usage` (`input_tokens`, `output_tokens`, may be `None`) and `model`. Errors are `LLMError` subclasses: `LLMUnavailable`, `LLMFailed`. llama-server has no rate limit, so a `429` only comes from the concurrency limit below.
+- **`app/llm/base.py`:** `LLMClient` protocol with `async def open_stream(prompt) -> ChatStream`. A `Prompt` holds the messages and the trip's dates: the fake model needs the dates, and `LlamaClient` needs the day count for `max_tokens`. `open_stream` makes the request and raises before returning if the provider refuses it. `ChatStream` is an async iterator of text chunks; after iteration it exposes `usage` (`input_tokens`, `output_tokens`, may be `None`) and `model`. Errors are `LLMError` subclasses: `LLMUnavailable`, `LLMFailed`. llama-server has no rate limit, so a `429` only comes from the concurrency limit below.
 - **`app/llm/llama.py`:** `LlamaClient` streams `POST {LLM_URL}/v1/chat/completions` from llama-server with `httpx` (`stream: true`, `chat_template_kwargs: {"enable_thinking": false}`) and parses its `data:` lines. A connection error or a `503` (model still loading) → `LLMUnavailable`; any other non-`200` or a read timeout → `LLMFailed`. Reads token counts from the final chunk's `usage` (or `timings`). Connect timeout a few seconds; read timeout around 60 s between chunks, since a whole itinerary takes 25–45 s. It sends `max_tokens` = 150 × trip days + 300 (2400 for the 14-day maximum): the benchmark's plans used about 100–130 tokens per day, so long trips aren't cut off and a runaway answer still stops.
-- **Concurrency limit:** the CPU is shared, so the route holds an `asyncio.Semaphore` (size 2) around the generation. If no slot is free, it answers `429 llm_busy` straight away instead of queueing the user behind someone else's itinerary. The fake client goes through the same limit, so tests can cover it. Each generation needs room for its prompt plus up to 2400 output tokens, about 3000 tokens, and two can run at once. Before shipping, check how llama-server splits `-c 4096` between its slots. If both share it, run it with `-np 2 -c 8192` after measuring the extra RAM; that changes ADR-0010's flags, so it gets a new ADR.
-- **`app/llm/fake.py`:** `FakeClient` yields a fixed itinerary built from the trip's dates, a few words at a time with a ~20 ms delay. `FailingFakeClient` yields a few chunks then raises `LLMFailed`, for tests.
-- **`app/llm/prompts.py`:** `build_messages(trip, instructions)` returns the system and user messages. Trip fields and instructions go inside clearly delimited data in the user message.
+- **Concurrency limit (`app/llm/slots.py`):** the CPU is shared, so a `GenerationSlots` counter (limit 2) is taken before the model is called. If no slot is free, the route answers `429 llm_busy` straight away instead of queueing the user behind someone else's itinerary. It is a plain counter, not an `asyncio.Semaphore`, because nothing ever waits for a slot. The slot is given back by the response itself (`SlotStreamingResponse`), however it ends: finished, failed, or the browser went away. The fake client goes through the same limit, so tests can cover it. Each generation needs room for its prompt plus up to 2400 output tokens, about 3000 tokens, and two can run at once. Before shipping, check how llama-server splits `-c 4096` between its slots. If both share it, run it with `-np 2 -c 8192` after measuring the extra RAM; that changes ADR-0010's flags, so it gets a new ADR.
+- **`app/llm/fake.py`:** `FakeClient` yields a fixed itinerary built from the prompt's dates, a few words at a time with a ~20 ms delay. `FailingFakeClient` yields a few chunks then raises `LLMFailed`, for tests.
+- **`app/llm/prompts.py`:** `build_prompt(trip, instructions)` returns the `Prompt`: system and user messages. Trip fields and instructions go inside `<trip>` and `<instructions>` tags in the user message, and the system prompt says to treat them as data.
+- **`app/llm/__init__.py`:** `get_llm_client()`, the dependency that picks the client from `LLM_PROVIDER`. Until `LlamaClient` exists, any provider but `fake` gets a client that always raises `LLMUnavailable` (`503`).
 - **`app/routers/itineraries.py`:** the route described below.
-- **`static/js/trip.js`:** sends the request and parses the stream.
+- **`static/js/itinerary.js`:** sends the request, parses the stream and lists the saved versions; `trip.js` sets it up once the trip has loaded.
 
 ## The route
 
 1. Validate the body (`instructions`: optional, max 500 chars).
-2. Load the trip filtered by the current user, or raise `404 trip_not_found`. Copy the fields needed into plain values and release the request's DB session.
-3. Build messages, start a timer, and `await llm.open_stream(messages)`. Map `LLMError` to a JSON error response here, before any byte of the stream is sent.
+2. Load the trip filtered by the current user, or raise `404 trip_not_found`. Build the `Prompt` (plain values) and close the request's DB session. This runs in a thread, since the database calls block.
+3. Take a generation slot or answer `429`. Start a timer and `await llm.open_stream(prompt)`. Map `LLMError` to a JSON error response here, before any byte of the stream is sent.
 4. Return `StreamingResponse(generator(), media_type="text/event-stream")` with `Cache-Control: no-cache` and `X-Accel-Buffering: no`.
-5. In the generator: for each chunk, append it to a buffer and yield a `token` event. On clean end, stop the timer, open a **new** session (`with SessionLocal() as db`), insert the itinerary, commit, and yield `done`. On `LLMError` or any other exception mid-stream, log it and yield `error`; insert nothing.
+5. In the generator: for each chunk, append it to a buffer and yield a `token` event. On clean end, stop the timer, open a **new** session from `get_session_factory()` (`SessionLocal`, overridden in tests), insert the itinerary in a thread, commit, and yield `done`. On `LLMError` mid-stream (including an empty answer), log it and yield `error` with `llm_failed`; on any other exception, `internal_error`. Insert nothing either way.
 
 The insert uses its own session because the request-scoped dependency session may already be closed when the generator runs.
 
@@ -79,7 +80,7 @@ Exactly one `done` or `error` ends every stream that started.
 | Trip missing or someone else's | Ownership filter finds nothing | `404 trip_not_found` | "Trip not found." |
 | Instructions too long | Pydantic | `422` | Shown under the field |
 | llama-server not running or still loading | `open_stream` raises `LLMUnavailable` | `503 llm_unavailable` | "The AI service is not available right now." |
-| Both generation slots in use | Semaphore has no free slot | `429 llm_busy` | "The AI service is busy right now. Try again in a minute." |
+| Both generation slots in use | `GenerationSlots` has no free slot | `429 llm_busy` | "The AI service is busy right now. Try again in a minute." |
 | llama-server errors before streaming | `open_stream` raises `LLMFailed` | `502 llm_failed` | "The AI service failed to respond. Try again." |
 | Error during the stream | Generator catches it | `event: error` | Same as above; partial text kept and marked "Not saved" |
 | User closes the tab | Generator is cancelled | none | Nothing saved |

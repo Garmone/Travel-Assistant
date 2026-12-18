@@ -1,5 +1,6 @@
 import { api, logout, requireUser } from "./api.js";
 import { submitting } from "./forms.js";
+import { setUpItineraries } from "./itinerary.js";
 import { BUDGET_LABELS, changedFields, fillTripForm, tripSummary } from "./trip-form.js";
 
 const view = document.getElementById("trip-view");
@@ -78,6 +79,7 @@ if (!Number.isInteger(tripId) || tripId <= 0) {
   try {
     trip = await api(`/api/trips/${tripId}`);
     renderTrip();
+    await setUpItineraries(trip.id);
   } catch (error) {
     if (error.status !== 404) throw error;
     showNotFound();

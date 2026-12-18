@@ -16,5 +16,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - GitHub Actions CI: ruff lint, format check and pytest on every push and pull request.
 - Deployment setup for our own server at https://137-74-163-216.sslip.io: Caddy for HTTPS, uvicorn under systemd, Neon Postgres, a setup script, and a deploy job in CI after the tests pass on `main` ([ADR-0009](docs/adr/0009-own-server-behind-caddy.md)). The server is set up and the first deploy went through.
 - `setup-server.sh` warns when sshd's `AllowUsers` doesn't list `travel`, which blocks CI deploys.
+- Itinerary generation with the fake model: `POST /api/trips/{id}/itineraries` streams the plan as Server-Sent Events and saves it only when it finishes; list and delete saved versions; at most two generations at once (`429` otherwise); model failures answer `502`/`503` or end the stream with an `error` event. The trip page streams the text in and lists the saved versions. New `itineraries` table ([PRD-0003](docs/prd/0003-itinerary-generation.md)).
 - Project docs: README with the design (users, pages, tables, API routes, where the model is called), CLAUDE.md, PRDs 0001–0004, ADRs, streaming design note, deploy runbook and roadmap.
 

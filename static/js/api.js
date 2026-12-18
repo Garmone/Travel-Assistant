@@ -24,17 +24,20 @@ export async function api(path, { method = "GET", body } = {}) {
   }
 
   if (response.status === 204) return null;
+  if (!response.ok) throw await errorFrom(response);
+  return response.json().catch(() => null);
+}
+
+// The ApiError for a failed response, read from the API's error body when it has one.
+export async function errorFrom(response) {
   const data = await response.json().catch(() => null);
-  if (!response.ok) {
-    const error = data?.error ?? {};
-    throw new ApiError(
-      response.status,
-      error.code ?? "unknown_error",
-      error.message ?? "Something went wrong. Try again.",
-      error.fields ?? [],
-    );
-  }
-  return data;
+  const error = data?.error ?? {};
+  return new ApiError(
+    response.status,
+    error.code ?? "unknown_error",
+    error.message ?? "Something went wrong. Try again.",
+    error.fields ?? [],
+  );
 }
 
 // For pages that need a logged-in user: returns the user or sends them to log in.

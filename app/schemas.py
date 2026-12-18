@@ -75,3 +75,20 @@ class TripOut(BaseModel):
     notes: str
     created_at: datetime
     updated_at: datetime
+
+
+class ItineraryCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    instructions: str = Field(default="", max_length=500)
+
+
+class ItineraryOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    content: str
+    instructions: str
+    model: str
+    latency_ms: int
+    created_at: datetime
