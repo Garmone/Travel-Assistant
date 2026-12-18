@@ -32,24 +32,27 @@ download_checked() {
 }
 
 # The repo is writable by travel, so root never loads config from it directly: files are
-# copied to root-owned places, and a changed file is only copied after you've seen the diff.
+# copied to root-owned places, and only after you've seen the diff (the whole file, if new).
 install_reviewed() {
-  local src dest=$2
+  local src dest=$2 old=$2
   # Work on a private copy, so the file installed is the one that was shown.
   src=$(mktemp)
   cp "$1" "$src"
-  if [ -f "$dest" ] && cmp -s "$src" "$dest"; then
+  [ -f "$dest" ] || old=/dev/null
+  if cmp -s "$src" "$old"; then
     echo "$dest is up to date."
-  elif [ -f "$dest" ]; then
-    diff -u "$dest" "$src" || true
-    read -rp "Install this change to $dest? [y/N] " answer
+  else
+    diff -u "$old" "$src" || true
+    read -rp "Install this to $dest? [y/N] " answer
     if [ "$answer" = y ]; then
       install -m 644 -o root -g root "$src" "$dest"
+    elif [ "$old" = /dev/null ]; then
+      rm "$src"
+      echo "Stopped: the next steps need $dest." >&2
+      exit 1
     else
       echo "Left $dest as it is."
     fi
-  else
-    install -m 644 -o root -g root "$src" "$dest"
   fi
   rm "$src"
 }

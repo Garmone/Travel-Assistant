@@ -50,7 +50,7 @@ Every push to `main` deploys once the tests pass ([ADR-0009](../adr/0009-own-ser
 
 **By hand**, for example when Actions is down: `ssh -t ngarmo@137.74.163.216 'sudo -iu travel bash /srv/travel-assistant/deploy/deploy.sh'`.
 
-**Changes to the unit or `deploy/Caddyfile`** aren't applied by a deploy. Run `setup-server.sh` again from your own checkout: it shows the diff against the installed copy and asks before installing it, then restarts the app and Caddy. Never point root or Caddy straight at files in `/srv/travel-assistant`: `travel`, and so any push to `main`, can write there. Use `systemctl restart caddy`, not `reload`: the global Caddyfile has `admin off`, so `reload` doesn't work.
+**Changes to the unit or `deploy/Caddyfile`** aren't applied by a deploy. Run `setup-server.sh` again from your own checkout: it shows the diff against the installed copy (the whole file, for a new one like `llama-server.service`) and asks before installing it, then restarts the app and Caddy. Read it before answering `y`: it is about to run as root. Never point root or Caddy straight at files in `/srv/travel-assistant`: `travel`, and so any push to `main`, can write there. Use `systemctl restart caddy`, not `reload`: the global Caddyfile has `admin off`, so `reload` doesn't work.
 
 ## Logs
 
