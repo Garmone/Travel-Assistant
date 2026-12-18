@@ -19,6 +19,7 @@ Deadlines: **M2** Fri 11 Dec (login and one page at a public URL) · **Defence**
 - Grow the tests with each feature until PRD-0004's list is covered (trips, ownership, streaming, model failure); CI already runs them on every push ([PRD-0004](prd/0004-tests-and-ci.md)).
 - Latency script: 20 timed model calls on the deployed app, median and p95; cost is the server's, with Groq's Llama 3.3 70B per-token price for comparison (report section). ADR-0010 has the benchmark to compare against.
 - Defence prep: run the brief's test on the live URL with a new account, check the server is up before presenting, split who explains what.
+- After the code deadline: remove the temporary admin SSH account added to the server for the AI assistant (its sudoers file, its `AllowUsers` entry, the user and the laptop key). It expires on its own on 31 Jan 2027.
 - Report (max 8 pages, PDF): architecture diagram, three decisions (ADR-0004, 0006, 0010), latency/cost, two-more-weeks, who did what, AI-use declaration.
 
 ## Later
