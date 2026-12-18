@@ -1,0 +1,21 @@
+# systemd unit for the model (ADR-0010, ADR-0012). Installed as
+# /etc/systemd/system/llama-server.service. setup-server.sh downloads both files it uses.
+[Unit]
+Description=llama-server with Gemma 4 E4B for Travel Assistant
+After=network.target
+
+[Service]
+# A throwaway user with no home: the server only needs to read the model.
+DynamicUser=yes
+# Only the app, on the same machine, can reach it. -np 2 -c 8192 gives each of the
+# app's 2 generation slots its own 4096 tokens of context (ADR-0012).
+ExecStart=/opt/llama.cpp/llama-b13378/llama-server \
+  --model /opt/models/gemma-4-E4B_q4_0-it.gguf --alias gemma-4-e4b-q4_0 \
+  --host 127.0.0.1 --port 8081 --no-webui \
+  -t 4 -np 2 -c 8192 --jinja
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

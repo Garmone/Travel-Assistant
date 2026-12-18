@@ -1,14 +1,15 @@
 # Runbook: deploy to our server with Neon
 
-The app runs on 137.74.163.216 at **https://137-74-163-216.sslip.io** ([ADR-0009](../adr/0009-own-server-behind-caddy.md)). Caddy handles HTTPS and proxies to uvicorn on `127.0.0.1:8000`. systemd keeps uvicorn running, and the database is on Neon. The files used on the server are in [`deploy/`](../../deploy/).
-
-> **Pending: the model moves onto this server** ([ADR-0010](../adr/0010-gemma-on-llama-server.md)). Gemma 4 E4B will run under `llama-server` on `127.0.0.1:8081`, with a 2 GB swap file, both installed by `setup-server.sh`. That isn't built yet: the script still asks for a Groq key and writes `LLM_PROVIDER=groq`. Until it changes, leave the Groq prompt empty; nothing uses the model before itinerary generation ships.
+The app runs on 137.74.163.216 at **https://137-74-163-216.sslip.io** ([ADR-0009](../adr/0009-own-server-behind-caddy.md)). Caddy handles HTTPS and proxies to uvicorn on `127.0.0.1:8000`. systemd keeps uvicorn running, and the database is on Neon. The model, Gemma 4 E4B, runs under `llama-server` on `127.0.0.1:8081`, also under systemd ([ADR-0010](../adr/0010-gemma-on-llama-server.md)). The files used on the server are in [`deploy/`](../../deploy/).
 
 | What | Where on the server |
 |---|---|
 | Code (a clone of `main`) | `/srv/travel-assistant`, owned by user `travel` |
 | Settings and secrets | `/etc/travel-assistant.env` (`root:travel`, mode `640`) |
 | systemd unit | `/etc/systemd/system/travel-assistant.service`, copied from `deploy/` |
+| Model service | `/etc/systemd/system/llama-server.service`, copied from `deploy/` |
+| llama.cpp b13378 and the model | `/opt/llama.cpp/llama-b13378/`, `/opt/models/gemma-4-E4B_q4_0-it.gguf` (root-owned, checked against the sums in `setup-server.sh`) |
+| Swap file (2 GB) | `/swapfile`, listed in `/etc/fstab` |
 | Caddy site | `/etc/caddy/travel-assistant.caddy`, copied from `deploy/Caddyfile` and imported from `/etc/caddy/Caddyfile` |
 | Restart permission for `travel` | `/etc/sudoers.d/travel-assistant` |
 
@@ -30,12 +31,12 @@ The root steps are in [`deploy/setup-server.sh`](../../deploy/setup-server.sh). 
    gh secret set DEPLOY_SSH_KEY < deploy_ed25519
    ssh ngarmo@137.74.163.216 'echo "137.74.163.216 $(cut -d" " -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"' | gh secret set DEPLOY_KNOWN_HOSTS
    ```
-4. **Server** (`main` must already contain `deploy/`): copy the script up and run it with sudo. It asks for the Neon string (and, until ADR-0010 is built, a Groq key: leave it empty), so it never leaves your terminal.
+4. **Server** (`main` must already contain `deploy/`): copy the script up and run it with sudo. It asks for the Neon string, so it never leaves your terminal.
    ```bash
    scp deploy/setup-server.sh ngarmo@137.74.163.216:
    ssh -t ngarmo@137.74.163.216 "sudo bash setup-server.sh '$(cat deploy_ed25519.pub)'"
    ```
-   It creates the `travel` user, clones the repo into `/srv/travel-assistant` and installs uv and the dependencies. It then writes `/etc/travel-assistant.env` (with a fresh `JWT_SECRET`), installs and starts the systemd unit, and adds the sudoers rule and the deploy key. Finally it copies `deploy/Caddyfile` to `/etc/caddy/travel-assistant.caddy` and imports it, restarts Caddy, opens 443 in ufw if ufw is active, and checks `/api/health`.
+   It creates the `travel` user, clones the repo into `/srv/travel-assistant` and installs uv and the dependencies. It then writes `/etc/travel-assistant.env` (with a fresh `JWT_SECRET`), installs and starts the systemd unit, and adds the sudoers rule and the deploy key. It adds the swap file, downloads llama.cpp and the model (about 5 GB, checked against pinned sha256 sums), installs `llama-server.service` and waits up to 2 minutes for the model to load, then prints its memory and `free -h`. Finally it copies `deploy/Caddyfile` to `/etc/caddy/travel-assistant.caddy` and imports it, restarts Caddy, opens 443 in ufw if ufw is active, and checks `/api/health`.
 5. Push to `main` (or re-run the latest CI run) to check the key works.
 6. If `https://137-74-163-216.sslip.io` doesn't answer, check that 443 is open in the OVH network firewall, then read Caddy's log.
 
@@ -54,13 +55,14 @@ Every push to `main` deploys once the tests pass ([ADR-0009](../adr/0009-own-ser
 ## Logs
 
 - App: `journalctl -u travel-assistant -f`
+- Model: `journalctl -u llama-server -f`. At start it logs `n_slots = 2, n_ctx_slot = 4096` ([ADR-0012](../adr/0012-two-llama-server-slots.md)).
 - Caddy, including certificate errors: `journalctl -u caddy -f`
 
 ## Verify
 
 1. Open `https://137-74-163-216.sslip.io/api/health` and expect `200`.
 2. Open `/docs` and check the routes are there.
-3. Run the brief's test in a private window: register a new account, create a trip, generate an itinerary (once itinerary generation ships) and watch it stream word by word, log out, log back in, and find the trip and itinerary.
+3. Run the brief's test in a private window: register a new account, create a trip, generate an itinerary and watch it stream word by word, log out, log back in, and find the trip and itinerary.
 4. Log in as a second new account and check the first account's trip URL gives "Trip not found."
 5. In Neon's SQL editor, `SELECT email, password_hash FROM users ORDER BY id DESC LIMIT 2;` shows Argon2 hashes.
 
@@ -73,7 +75,7 @@ Every push to `main` deploys once the tests pass ([ADR-0009](../adr/0009-own-ser
 
 - Open the URL and log in once to check it's up. There's no cold start, but the server could have rebooted or Neon's compute could be suspended.
 - Have a test account ready with one trip and one saved itinerary, in case the model is slow or busy during the demo.
-- Once the model is on the server: `systemctl status llama-server` is active, and generate one itinerary before presenting.
+- `systemctl status llama-server` is active, and generate one itinerary before presenting.
 
 ## Gotchas
 
@@ -85,3 +87,5 @@ Every push to `main` deploys once the tests pass ([ADR-0009](../adr/0009-own-ser
 - Keep `deploy_ed25519.pub` until step 4 has run. GitHub doesn't give the private half back, so a lost `.pub` means a new key pair and setting `DEPLOY_SSH_KEY` again.
 - If `setup-server.sh` finds `/etc/travel-assistant.env`, it leaves it as it is and doesn't ask for the Neon string. To enter it again, delete the file and rerun the script; this also makes a new `JWT_SECRET`, which logs everyone out.
 - If Caddy can't get a certificate, check that ports 80 and 443 are open in both ufw and the OVH network firewall.
+- `setup-server.sh` installs `llama-server.service` from the server's clone, so push the commit that adds it (and let it deploy) before running the script.
+- The app refuses to start with `LLM_PROVIDER=groq`, which servers set up before ADR-0010 still have. Since the push comes before the script, switch it by hand before pushing, or the deploy's restart fails: `sudo sed -i 's/^LLM_PROVIDER=groq$/LLM_PROVIDER=llama/' /etc/travel-assistant.env`. Until llama-server is installed, *Generate* answers `503`. `setup-server.sh` makes the same switch if it finds `groq`, and removes the `GROQ_` lines.

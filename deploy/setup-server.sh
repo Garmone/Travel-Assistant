@@ -9,6 +9,28 @@ APP=/srv/travel-assistant
 ENV_FILE=/etc/travel-assistant.env
 DEPLOY_PUBKEY=${1:?Pass the deploy public key as the first argument}
 
+# The model and the engine that runs it (ADR-0010). Changing either means new sums here.
+LLAMA_RELEASE=b13378
+LLAMA_ARCHIVE=llama-$LLAMA_RELEASE-bin-ubuntu-x64.tar.gz
+LLAMA_URL=https://github.com/ggml-org/llama.cpp/releases/download/$LLAMA_RELEASE/$LLAMA_ARCHIVE
+LLAMA_SHA256=aac979ac7f84804fefd2805c084f773b9fe8835d5030200d0570b020ffd1ea5e
+MODEL_FILE=gemma-4-E4B_q4_0-it.gguf
+MODEL_URL=https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf/resolve/main/$MODEL_FILE
+MODEL_SHA256=676c35070db6dbe52f93e9c864ee0fba4eddea94b9c875d9cb10daff453fbaee
+
+# Downloads url to dest unless dest is already there with the right sum. A wrong sum stops
+# the script before the file is used.
+download_checked() {
+  local url=$1 sum=$2 dest=$3
+  if [ -f "$dest" ] && echo "$sum  $dest" | sha256sum --check --quiet - 2> /dev/null; then
+    echo "$dest is already there."
+    return
+  fi
+  curl -fL --retry 3 -o "$dest.part" "$url"
+  echo "$sum  $dest.part" | sha256sum --check -
+  mv "$dest.part" "$dest"
+}
+
 # The repo is writable by travel, so root never loads config from it directly: files are
 # copied to root-owned places, and a changed file is only copied after you've seen the diff.
 install_reviewed() {
@@ -44,19 +66,60 @@ sudo -iu travel bash -c "cd $APP && ~/.local/bin/uv sync --frozen --no-dev"
 echo "== Settings in $ENV_FILE"
 if [ ! -f "$ENV_FILE" ]; then
   read -rsp "Neon DATABASE_URL (direct, not pooled): " database_url; echo
-  read -rsp "GROQ_API_KEY: " groq_api_key; echo
   install -m 640 -o root -g travel /dev/null "$ENV_FILE"
   cat > "$ENV_FILE" << EOF
 DATABASE_URL=$database_url
 JWT_SECRET=$(openssl rand -hex 32)
 JWT_EXPIRE_MINUTES=10080
 COOKIE_SECURE=true
-LLM_PROVIDER=groq
-GROQ_API_KEY=$groq_api_key
-GROQ_MODEL=llama-3.3-70b-versatile
+LLM_PROVIDER=llama
+LLM_URL=http://127.0.0.1:8081
 EOF
+elif grep -q '^LLM_PROVIDER=groq$' "$ENV_FILE"; then
+  # Files written before ADR-0010 name Groq, which the app no longer accepts.
+  sed -i -e 's/^LLM_PROVIDER=groq$/LLM_PROVIDER=llama/' -e '/^GROQ_/d' "$ENV_FILE"
+  grep -q '^LLM_URL=' "$ENV_FILE" || echo "LLM_URL=http://127.0.0.1:8081" >> "$ENV_FILE"
+  echo "Switched LLM_PROVIDER from groq to llama and removed the GROQ_ settings."
 else
   echo "Already there, left as it is."
+fi
+
+echo "== Swap file (2 GB): the model takes most of the RAM"
+if [ ! -f /swapfile ]; then
+  fallocate -l 2G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile
+fi
+swapon --show=NAME --noheadings | grep -qx /swapfile || swapon /swapfile
+grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+
+echo "== llama.cpp $LLAMA_RELEASE and Gemma 4 E4B, checked against pinned sha256 sums"
+install -d -m 755 /opt/llama.cpp /opt/models
+download_checked "$LLAMA_URL" "$LLAMA_SHA256" "/opt/llama.cpp/$LLAMA_ARCHIVE"
+[ -x "/opt/llama.cpp/llama-$LLAMA_RELEASE/llama-server" ] ||
+  tar --no-same-owner -xzf "/opt/llama.cpp/$LLAMA_ARCHIVE" -C /opt/llama.cpp
+download_checked "$MODEL_URL" "$MODEL_SHA256" "/opt/models/$MODEL_FILE"
+chmod 644 "/opt/models/$MODEL_FILE"
+
+echo "== llama-server unit"
+install_reviewed "$APP/deploy/llama-server.service" /etc/systemd/system/llama-server.service
+systemctl daemon-reload
+systemctl enable llama-server
+systemctl restart llama-server
+echo -n "Waiting for the model to load"
+for _ in $(seq 120); do
+  curl -fsS http://127.0.0.1:8081/health > /dev/null 2>&1 && break
+  echo -n .
+  sleep 1
+done
+echo
+if curl -fsS http://127.0.0.1:8081/health > /dev/null 2>&1; then
+  echo "llama-server is up. Its memory, and what is left for the app:"
+  systemctl status llama-server --no-pager | grep -i 'memory:' || true
+  free -h
+else
+  echo "llama-server did not load the model. See: journalctl -u llama-server -n 50" >&2
+  exit 1
 fi
 
 echo "== systemd unit"

@@ -9,11 +9,9 @@ Deadlines: **M2** Fri 11 Dec (login and one page at a public URL) · **Defence**
 
 ## Now
 
-- **Model on the server** ([ADR-0010](adr/0010-gemma-on-llama-server.md)). Itinerary generation works end to end with the fake model ([PRD-0003](prd/0003-itinerary-generation.md)); on the live site, *Generate* answers `503` "not available" until this lands, because the server's `LLM_PROVIDER` is still `groq`.
-  - `setup-server.sh`: a 2 GB swap file; download llama.cpp b13378 and Gemma 4 E4B Q4_0, checked against pinned sha256 sums; a `deploy/llama-server.service` unit on `127.0.0.1:8081` (`-t 4 -c 4096 --jinja`); drop the Groq prompt and write `LLM_PROVIDER=llama`. First check that each of the 2 generation slots gets about 3000 tokens of context ([streaming design](design/itinerary-streaming.md), concurrency limit).
-  - `app/llm/llama.py` (`LlamaClient`) and `get_llm_client()` in `app/llm/__init__.py`; `config.py`, `.env.example`: `LLM_PROVIDER=fake|llama` and `LLM_URL`; remove the `GROQ_*` settings. The README settings table already shows the new ones.
-  - The runbook's *Pending* note goes, and its logs section gets `journalctl -u llama-server`.
-  Next step: write `LlamaClient` with tests against a fake llama-server response (no real model in tests), then the setup script. Still open: check the trip page's streaming in a browser on the live URL (Caddy buffering), and the runbook's verify steps 3–5 (the brief's test with new accounts, the ownership check, Argon2 hashes in Neon).
+- **Model on the server** ([ADR-0010](adr/0010-gemma-on-llama-server.md), [ADR-0012](adr/0012-two-llama-server-slots.md)). Code, tests, `deploy/llama-server.service` and the setup script are done; nothing has run on the server yet.
+  Next step, in this order: (1) on the server, switch `LLM_PROVIDER=groq` to `llama` in `/etc/travel-assistant.env` (the runbook's gotcha has the command), or the deploy's restart fails; (2) push, and let CI deploy; (3) run `setup-server.sh` again (runbook, first-time setup step 4); it needs the deploy public key, which is in the server's `/home/travel/.ssh/authorized_keys` after `restrict `, then check the journal shows `n_ctx_slot = 4096` and put the memory it prints into ADR-0012's consequences; (4) generate an itinerary on the live URL. `.env.example` still lists `GROQ_API_KEY`/`GROQ_MODEL`: replace them with `LLM_URL=http://127.0.0.1:8081`.
+  Still open: check the trip page's streaming in a browser on the live URL (Caddy buffering), and the runbook's verify steps 3–5 (the brief's test with new accounts, the ownership check, Argon2 hashes in Neon).
 
 ## Next
 

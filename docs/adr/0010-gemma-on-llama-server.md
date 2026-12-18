@@ -1,6 +1,6 @@
 # ADR-0010: Gemma 4 E4B on our server, a fake model for tests
 
-- **Status:** Accepted, not implemented yet
+- **Status:** Accepted. The llama-server flags are changed by [ADR-0012](0012-two-llama-server-slots.md)
 - **Date:** 2026-12-16
 
 ## Context
@@ -34,9 +34,9 @@ The shortest first-token times are second runs, where llama-server reused the ca
 
 ## Decision
 
-Run **Gemma 4 E4B (Q4_0)** on the server with `llama-server` from llama.cpp release b13378. Both the release and the model file are downloaded by the setup script and checked against pinned sha256 sums.
+Run **Gemma 4 E4B (Q4_0)** on the server with `llama-server` from llama.cpp release b13378. The model file is Google's quantization-aware Q4_0 build, `gemma-4-E4B_q4_0-it.gguf` from `google/gemma-4-E4B-it-qat-q4_0-gguf` on Hugging Face. Both the release and the model file are downloaded by the setup script and checked against pinned sha256 sums.
 
-- `llama-server` runs as its own systemd service, listening only on `127.0.0.1:8081`, with the benchmarked flags: `-t 4 -c 4096 --jinja`.
+- `llama-server` runs as its own systemd service, listening only on `127.0.0.1:8081`, with the benchmarked flags: `-t 4 -c 4096 --jinja`. ([ADR-0012](0012-two-llama-server-slots.md) changes `-c 4096` to `-np 2 -c 8192`.)
 - Add a 2 GB swap file. The model uses about 5.6 GB of the 7.6 GB, so uvicorn, Caddy and the OS have little left without it.
 - Routers use the model only through a small interface in `app/llm/base.py`: an async generator that yields text chunks and, at the end, the token usage. `LLM_PROVIDER` picks the implementation at startup.
 - `FakeClient` in `app/llm/fake.py` yields a canned itinerary word by word with a short delay, and a variant raises an error for failure tests. Tests, CI and offline development use it.
