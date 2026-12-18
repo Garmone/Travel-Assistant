@@ -9,8 +9,8 @@ Deadlines: **M2** Fri 11 Dec (login and one page at a public URL) · **Defence**
 
 ## Now
 
-- **Model on the server** ([ADR-0010](adr/0010-gemma-on-llama-server.md), [ADR-0012](adr/0012-two-llama-server-slots.md)). Code, tests, `deploy/llama-server.service` and the setup script are done; nothing has run on the server yet.
-  Next step, in this order: (1) on the server, switch `LLM_PROVIDER=groq` to `llama` in `/etc/travel-assistant.env` (the runbook's gotcha has the command), or the deploy's restart fails; (2) push, and let CI deploy; (3) run `setup-server.sh` again (runbook, first-time setup step 4); it needs the deploy public key, which is in the server's `/home/travel/.ssh/authorized_keys` after `restrict `, then check the journal shows `n_ctx_slot = 4096` and put the memory it prints into ADR-0012's consequences; (4) generate an itinerary on the live URL. `.env.example` still lists `GROQ_API_KEY`/`GROQ_MODEL`: replace them with `LLM_URL=http://127.0.0.1:8081`.
+- **Model on the server** ([ADR-0010](adr/0010-gemma-on-llama-server.md), [ADR-0012](adr/0012-two-llama-server-slots.md)). Running on the server since 2026-12-18: `LLM_PROVIDER=llama`, CI deployed, `setup-server.sh` re-run (journal shows `n_ctx_slot = 4096`, memory in ADR-0012), and an itinerary generated on the live URL.
+  Next step: `.env.example` still lists `GROQ_API_KEY`/`GROQ_MODEL`: replace them with `LLM_URL=http://127.0.0.1:8081`.
   Still open: check the trip page's streaming in a browser on the live URL (Caddy buffering), and the runbook's verify steps 3–5 (the brief's test with new accounts, the ownership check, Argon2 hashes in Neon).
 
 ## Next

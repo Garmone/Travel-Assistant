@@ -22,6 +22,6 @@ Start llama-server with **`-np 2 -c 8192`** instead of `-c 4096`. With `-np` set
 ## Consequences
 
 - Two users can each generate a 14-day itinerary at the same time without running out of context.
-- The KV cache doubles. Gemma 4 E4B uses sliding-window attention in most layers, so the extra cache should be tens of MB, not GB. `setup-server.sh` prints llama-server's memory and `free -h` after it starts. Record the figure here once the setup has run on the server.
+- The KV cache doubles. Gemma 4 E4B uses sliding-window attention in most layers, so the extra cache should be tens of MB, not GB. On the server (2026-12-18, `-np 2 -c 8192`), llama-server uses about 2.5 GB of its own memory (`RssAnon`), plus about 3.5 GB of the memory-mapped model file, which the kernel can drop from cache when it needs room. `free -h` shows 3.0 GiB used of 7.6 GiB, with 4.5 GiB available.
 - The app's limit (`GenerationSlots(limit=2)`) and llama-server's `-np 2` must change together.
 - The latency benchmark in ADR-0010 used `-c 4096`; one generation at a time runs at the same speed with these flags.
